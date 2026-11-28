@@ -395,7 +395,11 @@ The checks compare what an AI model returned with facts the app already has. Som
 or without recording:
 
 - An AI **summary** or **chat answer** is left out when it holds an amount of money, a date, a place name or a hotel
-  or place feature (such as a pool, free breakfast, a rating or opening times) that the plan does not hold. You then
+  or place feature (such as a pool, free breakfast, a rating or opening times) that the plan does not hold, or when it
+  promises sun or dry weather ("sunny", "sunshine", "clear skies", "mostly dry", "no rain" and a few like them) while
+  the rain chance is 30% or more on a day it speaks of (the days the sentence names, such as "Day 2", else the whole
+  trip), or when the plan has no weather figures. The summary writer is told each day's rain chance, whether that is a
+  forecast or a climate estimate, the way of travelling, and which days are the arrival and departure days. You then
   get the standard summary or a standard chat reply. If a check breaks, the AI text is left out too. A sentence that
   only says the plan does not tell ("the plan does not say whether there is a pool") is allowed.
 - A **starting city, destination, trip length or budget** read by an AI is used only when your own words state it
@@ -410,7 +414,7 @@ activity ranking (unknown ids are dropped, as before).
 
 | AI output | What is compared |
 | --- | --- |
-| Trip summary and chat answers | rupee amounts, dates, day and night counts, place names and hotel or place features, against the plan. For the records only, places named in the chat question are allowed |
+| Trip summary and chat answers | rupee amounts, dates, day and night counts, place names, hotel or place features and sunny or dry-weather claims, against the plan. For the records only, places named in the chat question are allowed |
 | Values read from a request | places, days, budget and interests that the rules could not read, against the typed words. A one-letter spelling correction is counted, not flagged |
 | Activity ranking | ids that were not on the list the model was given |
 
@@ -418,7 +422,8 @@ activity ranking (unknown ids are dropped, as before).
 nearby town the plan does not mention is flagged too, and so is a figure the model worked out itself. A made-up detail
 can also slip through: a feature that is not one of the listed kinds, a feature whose word appears elsewhere in the
 plan (a planned spa session lets "your hotel has a spa" pass), money in other forms (a few other currencies are
-caught when deciding what to show), a one-word place name that is not a known town or city, weekdays, clock times, distances, opinions, and a true detail used in a wrong sentence. No AI judge is used.
+caught when deciding what to show), other weather words ("warm", "pleasant", "cool"), a summary calling a day free
+(the writer is only told not to), a one-word place name that is not a known town or city, weekdays, clock times, distances, opinions, and a true detail used in a wrong sentence. No AI judge is used.
 
 To read what was flagged, set `RECORD_DETAILS=1`. Each example then has **Real problem** and **False alarm** buttons;
 press a pressed button again to remove the mark. A mark is deleted with its record. Requests made before the checks

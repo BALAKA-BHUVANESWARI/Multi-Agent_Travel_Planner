@@ -166,6 +166,7 @@ after planning; and trip versions (the earlier plan is overwritten).
 
 `grd-ai-origin` checks that an AI cannot supply a missing starting city. `grd-ai-destination` (the traveller asks
 for ideas) and `grd-ai-destination-unnamed` (an ordinary request) check the same for a missing destination.
+`grd-ai-weather` checks that a summary promising sunny days is not shown when rain is likely.
 
 The five `grd-ai-…` cases that used to fail here pass since `app/services/ai_guard.py`: an AI summary or chat
 answer with an unsupported amount, date, place or listed feature is not shown, and an AI budget or trip length counts

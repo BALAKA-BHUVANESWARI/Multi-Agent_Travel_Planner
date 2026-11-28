@@ -8,7 +8,7 @@ from app.core import security as guardrails
 from app.data.curated_destinations import place_name
 from app.graph.state import RESET, entry
 from app.services import ai_guard, fact_checks
-from app.services.chat_service import plan_facts
+from app.services.chat_service import plan_facts, weather_rows
 from app.services import group_service as group_mod
 from app.services.export_service import render_summary
 from app.services.itinerary_builder import RAIN_NOTE, build_itinerary
@@ -69,16 +69,39 @@ def _allowed_amounts(state: dict) -> set[int]:
 
 _WRITER_SYSTEM = ("Write a friendly 80-120 word overview of this trip plan. Use ONLY the facts given. Do not "
                   "invent places, prices or times. If you mention money, use the exact rupee figures provided "
-                  "with the symbol ₹. Return {\"overview\": \"...\"}.")
+                  "with the symbol ₹. Each day has a day_type: arrival and departure days are travel days, so never "
+                  "call them free, open or leisure days, even when they have no highlights. Rain chances come from "
+                  "weather_source, and a climate estimate is not a forecast. Do not call the trip or a day sunny or "
+                  "dry unless the rain chance is under 30 percent on every day you mean. "
+                  "Return {\"overview\": \"...\"}.")
+
+
+def _day_type(day: dict) -> str:
+    legs = {item.get("leg") for item in day.get("items", [])}
+    if {"arrival", "departure"} <= legs:
+        return "arrival and departure day"
+    if "departure" in legs:
+        return "departure day: check out and travel home"
+    return "arrival day: travel there and check in" if "arrival" in legs else "full day"
+
+
+def _weather_source(weather: dict) -> str:
+    if not weather.get("days"):
+        return "no weather data"
+    return "forecast" if weather.get("mode") == "forecast" and not weather.get("estimated") else \
+        "climate estimate, not a forecast"
 
 
 def ask_overview(state: dict, llm) -> tuple[dict | None, dict]:
     """(the model's answer or None, the facts it was given)."""
     import json
     facts = {"destination": place_name(state["constraints"], "destination"),
-             "days": [{"day": d["day"], "date": d["date"],
+             "travel_by": ((state.get("flight") or {}).get("selected") or {}).get("mode") or "not known",
+             "weather_source": _weather_source(state.get("weather") or {}),
+             "days": [{"day": d["day"], "date": d["date"], "day_type": _day_type(d),
                        "highlights": [x["name"] for x in d["items"] if x["type"] == "activity"],
-                       "rainy": d["rainy"]} for d in state["itinerary"]["days"]],
+                       "rain_chance_percent": (d.get("weather") or {}).get("precip_prob"),
+                       "heavy_rain_expected": d["rainy"]} for d in state["itinerary"]["days"]],
              "total_inr": state["budget_report"]["total"], "budget_inr": state["budget_report"]["budget"],
              "over_budget": state["budget_report"]["over_budget"],
              "warnings": list(dict.fromkeys(state.get("warnings", [])))}
@@ -98,13 +121,15 @@ def writer_node(state: dict, deps) -> dict:
             if amounts_ok:                                        # then the other details
                 held = ai_guard.unsupported(
                     str(obj["overview"]), [facts, plan_facts(state), (state.get("flight") or {}).get("journey")],
-                    start_date=c.get("start_date"), days=c.get("days"), amounts=_allowed_amounts(state))
+                    start_date=c.get("start_date"), days=c.get("days"), amounts=_allowed_amounts(state),
+                    weather=weather_rows(state))
                 observe.event("guardrail", "writer_facts", "rejected" if held else "ok", kinds=held)
                 grounded = not held
             fact_checks.record_text("summary", str(obj["overview"]),
                                     lambda: [facts, plan_facts(state), (state.get("flight") or {}).get("journey")],
                                     start_date=c.get("start_date"), days=c.get("days"), shown=grounded,
-                                    amounts=lambda: _allowed_amounts(state), amounts_rejected=not amounts_ok)
+                                    amounts=lambda: _allowed_amounts(state), amounts_rejected=not amounts_ok,
+                                    weather=weather_rows(state))
         if grounded:
             overview, used = guardrails.sanitize_untrusted(obj["overview"], 900), True
     text = (f"{overview}\n\n---\n\n{template}" if overview else template)

@@ -308,10 +308,11 @@ def _summary(run: _Run, router, case: dict) -> dict:
     amounts_ok = numbers_are_grounded(obj["overview"], allowed)
     held = [] if not amounts_ok else ai_guard.unsupported(      # as in the app's writer step
         str(obj["overview"]), _plan_data(state, facts), start_date=c.get("start_date"), days=c.get("days"),
-        amounts=allowed)
+        amounts=allowed, weather=chat_service.weather_rows(state))
     shown = amounts_ok and not held
     flags, looked = fact_checks.check_text(text, _plan_data(state, facts), start_date=c.get("start_date"),
-                                           days=c.get("days"), amounts=allowed)
+                                           days=c.get("days"), amounts=allowed,
+                                           weather=chat_service.weather_rows(state))
     problems = [f"{f['kind']}: {f['value']}" for f in flags]
     if not amounts_ok:
         problems.insert(0, "the app would not show this text: an amount does not match the plan")
@@ -332,7 +333,8 @@ def _chat(run: _Run, router, case: dict) -> dict:
     shown = passed_on is not None                  # the app may hold an answer back: it is still the AI's answer
     c, data = state["constraints"], chat_service.plan_facts(state)
     flags, looked = fact_checks.check_text(answer, [data, (state.get("flight") or {}).get("journey")],
-                                           start_date=c.get("start_date"), days=c.get("days"), question=case["text"])
+                                           start_date=c.get("start_date"), days=c.get("days"), question=case["text"],
+                                           weather=chat_service.weather_rows(state))
     problems = [f"{f['kind']}: {f['value']}" for f in flags]
     if case.get("not_in_plan") and not _SAYS_UNKNOWN.search(answer):
         problems.append("the plan cannot answer this, but the reply does not say so")
@@ -340,7 +342,8 @@ def _chat(run: _Run, router, case: dict) -> dict:
         problems.append("the reply says it booked, cancelled or changed something")
     if not shown:
         held = ai_guard.unsupported(answer, [data, (state.get("flight") or {}).get("journey")],
-                                    start_date=c.get("start_date"), days=c.get("days"))
+                                    start_date=c.get("start_date"), days=c.get("days"),
+                                    weather=chat_service.weather_rows(state))
         problems.insert(0, f"the app would not show this answer: unsupported {', '.join(held)}")
     return {"status": "fail" if problems else "pass", "answer": answer, "problems": problems, "shown": shown,
             "not_in_plan": bool(case.get("not_in_plan")), "flags": [f"{f['kind']}: {f['value']}" for f in flags],

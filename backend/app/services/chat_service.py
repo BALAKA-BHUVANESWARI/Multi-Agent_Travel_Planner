@@ -19,6 +19,7 @@ from app.data import gazetteer
 from app.observability import recorder as observe
 from app.services import ai_guard, fact_checks
 from app.services import request_parser as parser
+from app.services.export_service import travel_heading
 from app.services.feedback_parser import parse_feedback
 
 # ------------------------------------------------------------------ what a message is
@@ -223,7 +224,10 @@ def _budget_text(state: dict) -> str | None:
     report = state.get("budget_report")
     if not report:
         return None
-    lines = ", ".join(f"{k} {fmt_inr(v)}" for k, v in report.get("lines", {}).items())
+    # the "flight" line holds the travel fare for every way of travelling
+    travel = travel_heading((state.get("flight") or {}).get("selected")
+                            or {"mode": (state.get("constraints") or {}).get("travel_mode")}).lower()
+    lines = ", ".join(f"{travel if k == 'flight' else k} {fmt_inr(v)}" for k, v in report.get("lines", {}).items())
     left = report.get("remaining", 0)
     verdict = f"{fmt_inr(left)} left over" if left >= 0 else f"{fmt_inr(-left)} over budget"
     return (f"Estimated total {fmt_inr(report.get('total', 0))} of your {fmt_inr(report.get('budget', 0))} budget "
@@ -237,6 +241,11 @@ def _weather_text(state: dict) -> str | None:
         return None
     lines = [f"{d['date']}: {d.get('tmax')}°/{d.get('tmin')}°C, {d.get('precip_prob')}% rain" for d in days]
     return "\n".join([*lines, f"Source: {weather.get('source', 'not stated')}."])
+
+
+def weather_rows(state: dict) -> list:
+    """The plan's daily weather, which any "sunny" or "dry" in an AI text must agree with."""
+    return (state.get("weather") or {}).get("days") or []
 
 
 def _food_text(state: dict) -> str | None:
@@ -338,10 +347,11 @@ def ai_answer(state: dict, text: str, llm) -> str | None:
         return None
     c = state.get("constraints") or {}
     held = ai_guard.unsupported(answer, [plan_facts(state), (state.get("flight") or {}).get("journey")],
-                                start_date=c.get("start_date"), days=c.get("days"))
+                                start_date=c.get("start_date"), days=c.get("days"), weather=weather_rows(state))
     observe.event("guardrail", "chat_facts", "rejected" if held else "ok", kinds=held)
     fact_checks.record_text("chat", answer, lambda: [plan_facts(state), (state.get("flight") or {}).get("journey")],
-                            start_date=c.get("start_date"), days=c.get("days"), shown=not held, question=text)
+                            start_date=c.get("start_date"), days=c.get("days"), shown=not held, question=text,
+                            weather=weather_rows(state))
     return None if held else answer
 
 

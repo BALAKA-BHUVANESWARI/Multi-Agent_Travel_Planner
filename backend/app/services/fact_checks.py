@@ -5,7 +5,8 @@ by ``ai_guard``, which uses some of these checks. Nothing here is proof: a flag 
 plan (or in the typed request)", which can be a false alarm. The dashboard lets the owner mark each one.
 
 What is compared:
-* an AI summary or chat answer: rupee amounts, dates, day and night counts, and place names, against the saved plan;
+* an AI summary or chat answer: rupee amounts, dates, day and night counts, and place names, against the saved plan,
+  and sun or dry-weather claims against its rain chances;
 * request values an AI filled in (places, days, budget, interests), against the words the traveller typed;
 * the AI's ranking of activities: ids that were not on the list it was given.
 
@@ -31,7 +32,8 @@ from app.services.geo_service import _one_slip
 
 MAX_FLAGS = 20                       # examples kept for one check
 MAX_SENTENCE = 200
-KINDS = ("amounts", "dates", "day_counts", "places", "features", "days", "budget", "preferences", "unknown_ids")
+KINDS = ("amounts", "dates", "day_counts", "places", "features", "weather", "days", "budget",
+         "preferences", "unknown_ids")
 
 _MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10,
            "nov": 11, "dec": 12}
@@ -313,6 +315,44 @@ def check_features(text: str, leaves: list[str]) -> tuple[list, int]:
     return flags, looked
 
 
+# Words that promise sun or dry weather. The plan holds only a rain chance for each day, so that is what can back them.
+_FAIR = re.compile(
+    r"\b(?:sunny|sunshine|sun[- ](?:drenched|soaked|kissed|filled)|(?:clear(?: blue)?|blue) sk(?:y|ies)|"
+    r"rain[- ]free|no rain|dry (?:weather|days?|conditions|season|spell)|"
+    r"(?:mostly|largely|generally|warm and|(?:will|should) (?:be|stay|remain)) dry)\b", re.I)
+_DENIED = re.compile(r"(?:\bnot|n['\u2019]t|\bno guarantee of|\bunlikely to be|\bif it(?: is|['\u2019]s))"
+                     r"(?: (?:be|stay|remain|expect|a|an|very|fully|all|always))*[ -]$", re.I)
+FAIR_BELOW = 30            # a rain chance (%) under this on every day meant is enough for "sunny" or "dry"
+
+
+def check_weather(text: str, leaves: list[str], weather: list, start_date) -> tuple[list, int]:
+    """Sun or dry-weather claims against the rain chance of the days they speak of: the days the sentence names
+    ("Day 2"), else every day of the plan. Without weather figures no such claim has support."""
+    chance = {str(row.get("date")): row.get("precip_prob") for row in weather or []}
+    try:
+        first = date.fromisoformat(str(start_date))
+    except ValueError:
+        first = None
+    everything = "\n".join(leaves)
+    flags, looked = [], 0
+    for m in _FAIR.finditer(text):
+        name = re.match(r" [A-Z]\w+", text[m.end():])
+        if m.group()[0].isupper() and name and m.group() + name.group() in everything:
+            continue                                             # part of a place name in the plan
+        looked += 1
+        if says_unsure(text, m.start(), m.end()) or _DENIED.search(text[:m.start()]):
+            continue
+        sentence = _sentence(text, m.start(), m.end())
+        named = [int(n) for n in _DAY_N.findall(sentence)]
+        if named and first:
+            meant = [chance.get((first + timedelta(days=n - 1)).isoformat()) for n in named if 0 < n <= 366]
+        else:
+            meant = list(chance.values())
+        if not meant or any(not isinstance(p, (int, float)) or p >= FAIR_BELOW for p in meant):
+            flags.append({"kind": "weather", "value": m.group(), "sentence": sentence})
+    return flags, looked
+
+
 # ------------------------------------------------------------------ recording
 def _record(job: str, flags: list, looked: dict, shown: bool, text: str | None = None, **more) -> None:
     counts: dict = {}
@@ -328,8 +368,10 @@ def _record(job: str, flags: list, looked: dict, shown: bool, text: str | None =
             step.detail("ai_text", text[:2000])
 
 
-def check_text(text: str, plan, *, start_date, days, question: str = "", amounts: set | None = None) -> tuple[list, dict]:
-    """Every check on one AI text against ``plan`` (any nested data). Returns (flags, kind -> how many looked at)."""
+def check_text(text: str, plan, *, start_date, days, question: str = "", amounts: set | None = None,
+               weather: list | None = None) -> tuple[list, dict]:
+    """Every check on one AI text against ``plan`` (any nested data). ``weather`` is the plan's daily weather rows;
+    None leaves weather claims unchecked. Returns (flags, kind -> how many looked at)."""
     leaves = _leaves(plan)
     found, looked = [], {}
     for kind, (flags, count) in {
@@ -338,6 +380,7 @@ def check_text(text: str, plan, *, start_date, days, question: str = "", amounts
         "day_counts": check_day_counts(text, leaves, days),
         "places": check_places(text, leaves, question),
         "features": check_features(text, leaves),
+        "weather": ([], 0) if weather is None else check_weather(text, leaves, weather, start_date),
     }.items():
         found += flags
         looked[kind] = count
@@ -345,7 +388,8 @@ def check_text(text: str, plan, *, start_date, days, question: str = "", amounts
 
 
 def record_text(job: str, text: str, plan: Callable[[], list], *, start_date, days, shown: bool, question: str = "",
-                amounts: Callable[[], set] | None = None, amounts_rejected: bool = False) -> None:
+                amounts: Callable[[], set] | None = None, amounts_rejected: bool = False,
+                weather: list | None = None) -> None:
     """An AI summary or chat answer against the plan. ``plan()`` returns any nested data the plan is made of;
     ``amounts()`` the only rupee figures allowed (by default every number found in the plan). Both are called only
     while a request is being recorded, and inside the safety net."""
@@ -353,7 +397,7 @@ def record_text(job: str, text: str, plan: Callable[[], list], *, start_date, da
         return
     try:
         found, looked = check_text(text, plan(), start_date=start_date, days=days, question=question,
-                                   amounts=None if amounts is None else amounts())
+                                   amounts=None if amounts is None else amounts(), weather=weather)
         if amounts_rejected and not any(f["kind"] == "amounts" for f in found):
             found.append({"kind": "amounts", "value": "an amount not written as ₹ with a figure from the plan",
                           "sentence": ""})
