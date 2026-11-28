@@ -71,6 +71,27 @@ Answer found, of 50 questions:
 - Many questions were deliberately or naturally worded differently from the guide. That can favour search by meaning,
   and real travellers may ask differently.
 
+## Answering from the passages (built, not in the chat yet)
+
+`app/services/guide_answer.py` shows an AI model the first 5 passages. The model must say they do not answer, or give
+a short answer with a passage number and a quote. The reply is shown only if the quote is in that passage word for
+word (case, spacing, curly marks and dashes aside), every number written in digits is in the quote or the question,
+and there is no link or place name that the passage does not hold. The quote and source come from the guide itself.
+These checks cannot tell whether the quote answers the question or whether the answer reports it correctly (a dropped
+"not" passes). Numbers written as words are not checked.
+
+To measure it with a real AI (uses your key, at most 100 calls, about 10 minutes or more), from the `backend` folder:
+
+    python evals/run_answer_eval.py --list          # calls nothing
+    python evals/run_answer_eval.py                 # Groq, passages found by search by meaning
+    python evals/run_answer_eval.py --search bm25   # word matching instead
+
+The default uses the passages saved by `run_retrieval_eval.py --meaning`, so the local model is not loaded again.
+Results and a report with every answer are saved in `.runtime/evals/answers/`. Code only counts what was answered,
+what was refused and whether the quote is a marked answer: **to say how many answers are right, read them.** The
+instructions to the model were written before any real result. If they are changed after one, only a new set of
+questions can measure the change fairly.
+
 ## Limits
 
 - The questions were written by one author after reading the guides, not collected from travellers.
@@ -78,6 +99,6 @@ Answer found, of 50 questions:
 - A passage counts only when it states a marked answer. Marked answers were widened once after reading the first
   results of the word methods; a method added later needs the same check, or it is judged unfairly. The report says
   "Not final" until `checked_for_unmarked_answers` in `questions.json` names the method.
-- It measures finding text, not the quality of a written answer.
+- The search figures measure finding text, not the quality of a written answer.
 - The planner does not answer questions from the guides today. The first method shows how its text cut and ranking,
   made for picking tips, would do at that job.

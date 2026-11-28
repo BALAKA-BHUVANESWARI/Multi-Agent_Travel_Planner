@@ -386,7 +386,10 @@ measures which search finds the right passage: 50 questions with a known answer 
 10 Wikivoyage guides. A first run with an optional local model (no key; the text stays on your computer) put the right
 passage in the first three results for 48 of the 50 with search by meaning, 40 with BM25 word matching, 45 with both
 combined and 12 with the planner's own text cut. None of the score cut-offs could reliably say "not enough
-information". The question set is small and was written by one author. Setup, all figures and limits are in
+information". An answer step for this is built but **not in the chat yet**: an AI model must quote the passage that
+answers, code checks that the quote is really there, and otherwise there is "not enough information".
+`python evals/run_answer_eval.py` tests it with your AI key; how often it is right has not been measured yet. The
+question set is small and was written by one author. Setup, all figures and limits are in
 `backend/evals/retrieval/README.md`.
 
 ### Made-up fact checks
