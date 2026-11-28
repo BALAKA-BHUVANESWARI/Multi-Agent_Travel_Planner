@@ -314,7 +314,8 @@ _AI_SYSTEM = (
     "You answer a traveller's question about the trip plan given in the data. Use only that data. If it does not "
     "contain the answer, say that the plan does not say. Never invent places, prices, times, phone numbers or "
     "opening hours. Never say whether a visa is needed and never give emergency numbers. You cannot book, cancel or "
-    "change anything, so never say that you did. Prices marked estimated are estimates. Answer in at most four short "
+    "change anything, so never say that you did. Prices marked estimated are estimates. Describe how busy the trip "
+    "or a day is only as its pace, activity counts and times show. Answer in at most four short "
     "sentences of plain text.")
 
 
@@ -325,10 +326,12 @@ def plan_facts(state: dict) -> dict:
     activities = state.get("activities") or {}
     return {
         "trip": {"from": _name(c, "origin"), "to": _name(c, "destination"), "days": c.get("days"),
-                 "start_date": c.get("start_date"), "travelers": c.get("travelers"), "status": state.get("status")},
+                 "start_date": c.get("start_date"), "travelers": c.get("travelers"), "status": state.get("status"),
+                 "pace": c.get("pace") or "normal"},
         "transport": _transport_text(state), "hotel": _hotel_text(state), "budget": _budget_text(state),
         "weather": _weather_text(state),
-        "itinerary": [{"day": d["day"], "items": [{"time": i["start"], "name": i["name"],
+        "itinerary": [{"day": d["day"], "activities": sum(i.get("type") == "activity" for i in d["items"]),
+                       "items": [{"time": i["start"], "name": i["name"],
                                                     "about": (i.get("desc") or "")[:100]} for i in d["items"]]}
                       for d in itinerary.get("days") or []],
         "restaurants": _food_text(state),

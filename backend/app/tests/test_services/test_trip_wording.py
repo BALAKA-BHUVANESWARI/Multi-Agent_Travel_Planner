@@ -1,4 +1,4 @@
-"""What the AI is told about travel days, rain and the fare, and which weather words it may use."""
+"""What the AI is told about travel days, the pace and the fare, and which weather words it may use."""
 import json
 import random
 
@@ -7,6 +7,7 @@ import pytest
 from app.agents import itinerary_agent
 from app.evaluation import live
 from app.services import ai_guard, chat_service, fact_checks
+from app.services.export_service import render_summary
 
 MANALI = "Plan a 5 day trip to Manali from Delhi in July, budget 80000 for 2 by bus"
 GOA = "Plan a 5 day trip to Goa from Delhi in December, budget 60000 for 2 by flight"
@@ -27,27 +28,39 @@ class Listening:
         return None
 
 
-# ------------------------------------------------------------------ travel days and rain
-def test_the_writer_is_told_which_days_are_travel_days_and_how_likely_rain_is(plans):
+# ------------------------------------------------------------------ what the writer and the chat AI are told
+def test_the_writer_is_told_which_days_are_travel_days(plans):
     ai = Listening()
     itinerary_agent.ask_overview(plans["manali"], ai)
     days = ai.facts["days"]
     assert days[0]["day_type"] == "arrival day: travel there and check in"
     assert days[-1]["day_type"] == "departure day: check out and travel home"
     assert [d["day_type"] for d in days[1:-1]] == ["full day"] * 3
-    assert [d["rain_chance_percent"] for d in days] == [w["precip_prob"] for w in plans["manali"]["weather"]["days"]]
-    assert [d["heavy_rain_expected"] for d in days] == [d["rainy"] for d in plans["manali"]["itinerary"]["days"]]
-    assert ai.facts["travel_by"] == "bus" and ai.facts["weather_source"] == "climate estimate, not a forecast"
-    assert "never call them free" in ai.system and "under 30 percent" in ai.system
+    assert ai.facts["travel_by"] == "bus" and "never call them free" in ai.system
 
 
-def test_a_one_day_trip_and_missing_weather_are_described_as_they_are():
+def test_the_writer_is_given_no_weather_and_told_to_leave_it_out(plans):
+    ai = Listening()
+    itinerary_agent.ask_overview(plans["manali"], ai)
+    assert all(set(d) == {"day", "date", "day_type", "highlights"} for d in ai.facts["days"])
+    assert "weather_source" not in ai.facts and "Do not mention weather" in ai.system
+    summary = render_summary(plans["manali"])                       # the traveller still reads it in the plan
+    assert all(f"{d['weather']['precip_prob']}% rain" in summary for d in plans["manali"]["itinerary"]["days"])
+
+
+def test_a_one_day_trip_is_both_travel_days():
     day = {"items": [{"leg": "arrival"}, {"leg": "departure"}]}
     assert itinerary_agent._day_type(day) == "arrival and departure day"
-    assert itinerary_agent._weather_source({}) == "no weather data"
-    assert itinerary_agent._weather_source({"days": [1], "mode": "forecast", "estimated": False}) == "forecast"
-    offline = {"days": [1], "mode": "forecast", "estimated": True}                    # the offline stand-in
-    assert itinerary_agent._weather_source(offline) == "climate estimate, not a forecast"
+
+
+def test_the_chat_ai_is_told_the_pace_and_how_many_activities_each_day_has(plans):
+    facts = chat_service.plan_facts(plans["goa"])
+    assert facts["trip"]["pace"] == "normal"
+    counts = [sum(i["type"] == "activity" for i in d["items"]) for d in plans["goa"]["itinerary"]["days"]]
+    assert [d["activities"] for d in facts["itinerary"]] == counts and max(counts) == 3
+    relaxed = make_plan(GOA + ", relaxed pace")
+    assert chat_service.plan_facts(relaxed)["trip"]["pace"] == "relaxed"
+    assert "pace, activity counts and times" in chat_service._AI_SYSTEM
 
 
 # ------------------------------------------------------------------ sunny and dry claims

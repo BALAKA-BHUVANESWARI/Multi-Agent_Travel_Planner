@@ -398,10 +398,12 @@ or without recording:
   or place feature (such as a pool, free breakfast, a rating or opening times) that the plan does not hold, or when it
   promises sun or dry weather ("sunny", "sunshine", "clear skies", "mostly dry", "no rain" and a few like them) while
   the rain chance is 30% or more on a day it speaks of (the days the sentence names, such as "Day 2", else the whole
-  trip), or when the plan has no weather figures. The summary writer is told each day's rain chance, whether that is a
-  forecast or a climate estimate, the way of travelling, and which days are the arrival and departure days. You then
+  trip), or when the plan has no weather figures. You then
   get the standard summary or a standard chat reply. If a check breaks, the AI text is left out too. A sentence that
   only says the plan does not tell ("the plan does not say whether there is a pool") is allowed.
+- **What the AI is told:** the summary writer gets the way of travelling and which days are the arrival and departure
+  days. It gets no daily weather fields and is told not to mention weather, because the standard summary under it
+  lists each day's weather. The chat AI also gets the pace and each day's number of activities.
 - A **starting city, destination, trip length or budget** read by an AI is used only when your own words state it
   ("from Bombay", "a long weekend", "five nights", "fifty thousand"). Otherwise the planner asks; for the starting
   city it first uses the home city you saved, and for a missing destination it can offer suggestions. A place counts
@@ -423,7 +425,7 @@ nearby town the plan does not mention is flagged too, and so is a figure the mod
 can also slip through: a feature that is not one of the listed kinds, a feature whose word appears elsewhere in the
 plan (a planned spa session lets "your hotel has a spa" pass), money in other forms (a few other currencies are
 caught when deciding what to show), other weather words ("warm", "pleasant", "cool"), a summary calling a day free
-(the writer is only told not to), a one-word place name that is not a known town or city, weekdays, clock times, distances, opinions, and a true detail used in a wrong sentence. No AI judge is used.
+or mentioning the weather, or an answer misdescribing how busy a day is (the AI is only told not to), a one-word place name that is not a known town or city, weekdays, clock times, distances, opinions, and a true detail used in a wrong sentence. No AI judge is used.
 
 To read what was flagged, set `RECORD_DETAILS=1`. Each example then has **Real problem** and **False alarm** buttons;
 press a pressed button again to remove the mark. A mark is deleted with its record. Requests made before the checks
