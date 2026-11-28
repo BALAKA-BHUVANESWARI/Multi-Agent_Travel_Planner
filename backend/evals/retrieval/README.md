@@ -85,6 +85,10 @@ To measure it with a real AI (uses your key, at most 100 calls, about 10 minutes
     python evals/run_answer_eval.py --list          # calls nothing
     python evals/run_answer_eval.py                 # Groq, passages found by search by meaning
     python evals/run_answer_eval.py --search bm25   # word matching instead
+    python evals/run_answer_eval.py --continue      # only the questions the last run got no reply to
+
+A run stops asking as soon as the provider says a daily limit is used up. `--continue` keeps the earlier replies only
+when the instructions, questions, passages and model are the same.
 
 The default uses the passages saved by `run_retrieval_eval.py --meaning`, so the local model is not loaded again.
 Results and a report with every answer are saved in `.runtime/evals/answers/`. Code only counts what was answered,

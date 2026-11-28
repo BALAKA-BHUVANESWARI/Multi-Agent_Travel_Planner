@@ -102,7 +102,7 @@ change requests, so a run can never loop forever. See [docs/architecture.md](doc
 │   ├── services/            # API client and formatting helpers
 │   └── package.json
 ├── docs/                    # features, architecture, decisions, demo script
-├── scripts/                 # double-click helpers for Windows
+├── scripts/                 # Windows helpers, and the script that locks package versions
 ├── .env.example
 └── docker-compose.yml
 ```
@@ -132,7 +132,15 @@ Open http://127.0.0.1:8000. After changing anything in `frontend/`, run `npm run
 **API keys are optional.** Without them the planner runs in rule-based mode. To add them, copy `.env.example` to `.env`
 in the project root and fill in what you have. Never commit `.env`.
 
-**Docker:** `docker compose up --build` (Docker Compose 2.24 or newer). This setup has not been run yet.
+**Docker:** `docker compose up --build` (Docker Compose 2.24 or newer).
+
+**Fixed versions:** `backend/constraints.txt` lists the exact Python versions the tests passed with, and
+`frontend/package-lock.json` does the same for the web packages. GitHub's checks and Docker install those:
+`python -m pip install -r requirements.txt -c constraints.txt` (from `backend/`) and `npm ci` (from `frontend/`).
+After changing a package, install it, run the tests, then run `python scripts/lock_versions.py` from the project folder.
+
+**Automated checks:** on every push, [GitHub Actions](.github/workflows/checks.yml) runs the tests and the offline
+evaluation, builds the web page, and starts the Docker setup from a fresh copy. No API keys are used.
 
 **Terminal only** (from `backend/`):
 

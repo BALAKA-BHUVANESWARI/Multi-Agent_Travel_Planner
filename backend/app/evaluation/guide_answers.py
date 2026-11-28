@@ -7,8 +7,10 @@ unanswerable question was refused. Whether an answer is right needs a person to 
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import random
+import re
 import statistics
 import time
 from pathlib import Path
@@ -18,9 +20,19 @@ from app.core import config
 from app.evaluation import live, results, retrieval
 from app.rag import guide_chunks
 from app.services import guide_answer
+from app.services.llm_service import ProviderError
 
 SEARCHES = ("meaning", "bm25")
 PAUSE = 8.0                                    # a question with its passages is long: stay under per-minute limits
+# a limit counted per day does not clear by waiting a minute
+_PER_DAY = re.compile(r"per[ _-]?day|\((?:tpd|rpd)\)", re.I)
+DAY_LIMIT_WHY = "the provider's daily limit is used up"
+# What was sent in the first runs, saved before records noted it: the instructions, reply format, questions and the
+# passages search by meaning gave. Such a record may be continued only while all of that is unchanged.
+FIRST_RUN_SETUP = "e4deeb79e46b25b4"
+FIRST_RUN_CODE = "23d9cf9"
+_HAS_REPLY = ("answered_marked", "answered_unmarked", "missed", "refused_search_missed", "rightly_refused",
+              "wrongly_answered")
 
 
 class NoSearchResults(Exception):
@@ -54,6 +66,55 @@ def found_passages(search: str, pages: dict, questions: list[dict], saved: Path 
     return out
 
 
+def setup_id(questions: list[dict], passages: dict) -> str:
+    """Changes when anything the AI is sent changes, so replies to different questions are never put together."""
+    sent = [guide_answer.SYSTEM, guide_answer.SCHEMA,
+            [[q["id"], guide_answer.prompt(q["question"], passages[q["id"]])] for q in questions]]
+    return hashlib.sha256(json.dumps(sent, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def earlier_run(provider: str, search: str, only: str, setup: str, where: Path | None = None) -> dict | None:
+    """The newest saved run of the same test, if what it sent is what would be sent now."""
+    for path in sorted((where or folder()).glob("*.json"), reverse=True):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            same = (record["provider"], record["search"], record["only"]) == (provider, search, only)
+            sent = record.get("setup") or (FIRST_RUN_SETUP if record.get("version") == FIRST_RUN_CODE else None)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if same and sent == setup:
+            return record
+    return None
+
+
+def kept_replies(record: dict | None, model: str) -> dict:
+    """Question id -> the earlier item, for the questions this same model has already replied to."""
+    if not record or record.get("model") != model:
+        return {}
+    return {i["id"]: {**i, "from_run": i.get("from_run") or record["id"]}
+            for i in record.get("items", []) if i.get("outcome") in _HAS_REPLY}
+
+
+class _AnswerRun(live._Run):
+    """The live tests' limits and waits, which also stop calling a provider whose daily limit is used up."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.day_limit: set = set()
+
+    def transport(self, url, headers, body, timeout):
+        if self.current in self.day_limit:
+            raise ProviderError(DAY_LIMIT_WHY, live._LIMIT_STATUS)       # nothing is sent or counted
+        status, payload = super().transport(url, headers, body, timeout)
+        if status == 429 and _PER_DAY.search(json.dumps(payload, default=str)):
+            self.day_limit.add(self.current)
+            self.limited.discard(self.current)
+        return status, payload
+
+    def ready(self, name: str) -> str:
+        return DAY_LIMIT_WHY if name in self.day_limit else super().ready(name)
+
+
 def marked_quote(quote: str, evidence: list[str]) -> bool:
     """Whether the quote holds a marked answer text, or is the larger part of one."""
     said = retrieval.plain(quote)
@@ -82,7 +143,7 @@ def tally(items: list[dict]) -> dict:
         return sum(i["outcome"] in names for i in rows)
 
     times = [i["seconds"] for i in done if i.get("seconds") is not None]
-    return {"questions": len(items), "replied": len(done),
+    return {"questions": len(items), "replied": len(done), "without_reply": len(items) - len(done),
             "answerable": len(yes), "answered_marked": count(yes, "answered_marked"),
             "answered_unmarked": count(yes, "answered_unmarked"), "missed": count(yes, "missed"),
             "refused_search_missed": count(yes, "refused_search_missed"),
@@ -96,19 +157,22 @@ def run(env, *, provider: str, search: str, limit: int = live.MAX_CALLS, pause: 
         db: str | None = None, transport=None, sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic, on_item: Callable[[dict], None] = lambda item: None,
         on_wait: Callable[[str, float], None] = lambda name, seconds: None, only: str = "all",
-        saved: Path | None = None, save: bool = True) -> dict:
-    """Ask every question once. The record is written after each question, so a stopped run keeps what it had."""
+        saved: Path | None = None, save: bool = True, resume: bool = False) -> dict:
+    """Ask every question once. The record is written after each question, so a stopped run keeps what it had.
+    With ``resume``, replies of the newest earlier run of the same test are kept and only the others are asked."""
     pages, questions = retrieval.load()
     if only != "all":
         questions = [q for q in questions if q["split"] == only]
     passages = found_passages(search, pages, questions, saved)
+    setup = setup_id(questions, passages)
+    earlier = earlier_run(provider, search, only, setup) if resume else None
     budget = live.Budget(limit)
     store = live.LiveStore(db or config.db_path(), budget)
-    state = live._Run(env, store, budget, transport, sleep, pause, lambda item: None, random.Random(0), clock)
+    state = _AnswerRun(env, store, budget, transport, sleep, pause, lambda item: None, random.Random(0), clock)
     state.on_wait = on_wait
     record = {"id": results.new_id(), "provider": provider, "model": "", "search": search, "only": only,
               "limit": budget.limit, "calls_used": 0, "finished": False, "version": results.code_version(),
-              "items": [], "call_log": []}
+              "setup": setup, "continues": "", "kept": 0, "items": [], "call_log": []}
 
     def keep() -> None:
         record["calls_used"], record["model"] = budget.used, state.models.get(provider, "")
@@ -120,7 +184,14 @@ def run(env, *, provider: str, search: str, limit: int = live.MAX_CALLS, pause: 
 
     try:
         state.router(provider)
+        kept = kept_replies(earlier, state.models[provider])
+        if kept:
+            record["continues"], record["kept"] = earlier["id"], len(kept)
         for q in questions:
+            if q["id"] in kept:
+                record["items"].append(kept[q["id"]])
+                keep()
+                continue
             item = {"id": q["id"], "split": q["split"], "page": q["page"], "question": q["question"],
                     "answerable": bool(q["evidence"])}
             why = state.ready(provider)
@@ -131,7 +202,9 @@ def run(env, *, provider: str, search: str, limit: int = live.MAX_CALLS, pause: 
                 got = guide_answer.ask(q["question"], passages[q["id"]], router)
                 if got["status"] == "no_ai":
                     asked = state.unused_reply(sent)
-                    if state.blocked:
+                    if provider in state.day_limit:
+                        why = DAY_LIMIT_WHY
+                    elif state.blocked:
                         why = "the call limit for this run was reached"
                     else:
                         state.silent[provider] = state.silent.get(provider, 0) + 1
@@ -164,10 +237,19 @@ def text(record: dict) -> str:
     lines = ["# Answers from travel guides", "",
              f"- Provider: {record['provider']} ({record['model']}); search: {record['search']}; "
              f"first {guide_answer.TOP} passages; code {record['version']}.",
-             f"- AI calls: {record['calls_used']} of {record['limit']}. "
-             + ("Every question was tried." if record["finished"] else "**The run stopped early.**"),
-             "", "| | All questions | Test half only |", "|---|---|---|"]
+             f"- AI calls in this run: {record['calls_used']} of {record['limit']}.",
+             *([f"- {record['kept']} replies were kept from earlier runs (the same questions, passages, "
+                "instructions and model)."] if record.get("kept") else [])]
     all_, test = tally(record["items"]), tally([i for i in record["items"] if i["split"] == "test"])
+    if record["finished"] and not all_["without_reply"]:
+        lines.append(f"- All {all_['questions']} questions have a reply.")
+    elif record["finished"]:
+        lines.append(f"- **{all_['without_reply']} of {all_['questions']} questions have no reply.** `--continue` "
+                     "asks only those.")
+    else:
+        lines.append(f"- **The run was stopped before the end:** only {all_['questions']} questions are listed. "
+                     "`--continue` asks every question without a reply.")
+    lines += ["", "| | All questions | Test half only |", "|---|---|---|"]
 
     def row(label: str, key: str, whole: str) -> None:
         lines.append(f"| {label} | {_of(all_[key], all_[whole])} | {_of(test[key], test[whole])} |")

@@ -2,6 +2,7 @@
 
     python evals/run_answer_eval.py --list      # what would run; calls nothing
     python evals/run_answer_eval.py             # every question once with Groq, at most 100 AI calls
+    python evals/run_answer_eval.py --continue  # only the questions the last run got no reply to
 
 Run it from the backend folder. It takes about 10 minutes or more, because it pauses between questions to stay under
 free-plan limits. By default it uses the passages search by meaning found (saved by run_retrieval_eval.py
@@ -40,6 +41,16 @@ def show_wait(provider: str, seconds: float) -> None:
           flush=True)
 
 
+def show_end(record: dict, report: str) -> None:
+    print()
+    print(report.split("**These are not accuracy figures.**")[0].strip())
+    totals = record["totals"]
+    if totals["without_reply"]:
+        if any(i.get("why", "").startswith(guide_answers.DAY_LIMIT_WHY) for i in record["items"]):
+            print(f"\nStopped asking: {guide_answers.DAY_LIMIT_WHY}.")
+        print(f"{totals['without_reply']} questions have no reply. Later, run again with --continue to ask only those.")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Test answers from the travel guides (uses your API key).")
     ap.add_argument("--list", action="store_true", help="show what would run; make no calls")
@@ -47,11 +58,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--search", default="meaning", choices=guide_answers.SEARCHES)
     ap.add_argument("--limit", type=int, default=live.MAX_CALLS, help="most calls for this run (never above 100)")
     ap.add_argument("--pause", type=float, default=guide_answers.PAUSE, help="seconds between calls")
+    ap.add_argument("--continue", dest="resume", action="store_true",
+                    help="keep the replies of the last run of this test and ask only the other questions")
     args = ap.parse_args(argv)
     config.load_env()
     pages, questions = retrieval.load()
     try:
-        guide_answers.found_passages(args.search, pages, questions)
+        passages = guide_answers.found_passages(args.search, pages, questions)
     except guide_answers.NoSearchResults as error:
         print(f"{error}\nMake them with run_retrieval_eval.py --meaning, or add --search bm25.")
         return 1
@@ -59,6 +72,15 @@ def main(argv: list[str] | None = None) -> int:
     answerable = sum(bool(q["evidence"]) for q in questions)
     print(f"{len(questions)} questions ({answerable} the guide answers, {len(questions) - answerable} it does not), "
           f"one call each without retries. Provider: {args.provider}. Search: {args.search}. Limit: {limit} calls.")
+    if args.resume:
+        earlier = guide_answers.earlier_run(args.provider, args.search, "all",
+                                            guide_answers.setup_id(questions, passages))
+        if earlier is None:
+            print("There is no earlier run of this same test to continue. Run without --continue.")
+            return 1
+        done = len(guide_answers.kept_replies(earlier, earlier.get("model", "")))
+        print(f"Continuing run {earlier['id']}: it has {done} replies, so {len(questions) - done} questions are left. "
+              f"The replies are kept only if the model is still {earlier.get('model')}.")
     if args.list:
         print("Nothing was called.")
         return 0
@@ -67,15 +89,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         record = guide_answers.run(os.environ, provider=args.provider, search=args.search, limit=limit,
-                                   pause=max(0.0, args.pause), on_item=show_item, on_wait=show_wait)
+                                   pause=max(0.0, args.pause), on_item=show_item, on_wait=show_wait,
+                                   resume=args.resume)
     except KeyboardInterrupt:
         print("\nStopped. What had finished is saved in " + str(guide_answers.folder()))
         return 130
     report = guide_answers.text(record)
     path = guide_answers.folder() / f"{record['id']}.md"
     path.write_text(report + "\n", encoding="utf-8")
-    print()
-    print(report.split("**These are not accuracy figures.**")[0].strip())
+    show_end(record, report)
     print(f"\nThese are not accuracy figures: the answers must be read. Full report: {path}")
     return 0 if record["totals"]["replied"] else 1
 
