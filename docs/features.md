@@ -369,7 +369,8 @@ committing in between. `python evals/run_live_evals.py --report` then puts the r
 anything: accuracy and which cases changed between runs; unsupported claims, and how many the app stopped or would
 have shown; failed calls by kind; and the reply time of successful calls without pauses and waits. It prints the
 report and saves it as `.runtime/evals/live-report.md`. Only runs of the same code version and the same test cases
-are combined. Runs made before this change are left out: they counted a chat answer the app held back as no answer,
+are combined. A run that stopped early does not count toward the three; what it did finish is included, and the report
+says so. Runs made before this change are left out: they counted a chat answer the app held back as no answer,
 and did not time each call. The cases are few, so treat the figures as a sample, not a benchmark.
 
 **Voice.** You record ten set sentences (`01.m4a` to `10.m4a` in `.runtime/voice_test/`). It checks whether the
@@ -377,6 +378,16 @@ planner reads the right places, numbers and dates from the transcript. Only pass
 the transcript or the sound. The recordings stay where you put them until you delete them.
 
 Live and voice results are not part of the request records on the other tabs.
+
+### Search over travel guides (a measurement, not a feature yet)
+
+The planner does not answer questions from travel guides. Before building that, `python evals/run_retrieval_eval.py`
+measures which search finds the right passage: 50 questions with a known answer and 15 without one, on fixed copies of
+10 Wikivoyage guides. A first run with an optional local model (no key; the text stays on your computer) put the right
+passage in the first three results for 48 of the 50 with search by meaning, 40 with BM25 word matching, 45 with both
+combined and 12 with the planner's own text cut. None of the score cut-offs could reliably say "not enough
+information". The question set is small and was written by one author. Setup, all figures and limits are in
+`backend/evals/retrieval/README.md`.
 
 ### Made-up fact checks
 

@@ -1,0 +1,3 @@
+# Optional: only for measuring search by meaning (python evals/run_retrieval_eval.py --meaning).
+# The planner does not need it. Install it into its own environment; see evals/retrieval/README.md.
+fastembed==0.9.1

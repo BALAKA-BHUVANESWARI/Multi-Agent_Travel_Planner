@@ -104,6 +104,8 @@ def combine(runs: list[dict], marks: dict | None = None) -> list[dict]:
     for (name, model), its in sorted(models.items()):
         rows = [(r["id"], i) for r in its for i in r["items"] if i["provider"] == name]
         log = [c for r in its for c in r.get("call_log") or [] if c["provider"] == name]
+        if not rows and not log:                   # a stopped run never reached this provider
+            continue
         verdicts = [marks.get(f"{r}/{i['id']}") for r, i in rows if i["status"] in ("pass", "fail")]
         out.append({
             "provider": name, "model": model, "runs": len(its), "unfinished": sum(not r.get("finished") for r in its),
@@ -141,8 +143,11 @@ def text(runs: list[dict], left_out: dict, marks: dict | None = None) -> str:
              "Left out: " + ", ".join(f"{n} ({k.replace('_', ' ')})" for k, n in left_out.items() if n) + "."
              if any(left_out.values()) else "No saved run was left out.",
              "These are a few fixed test requests, not real travellers. Small samples move a lot from run to run."]
-    if len(runs) < 3:
-        lines.append("**Fewer than 3 runs: this does not yet show how stable the results are.**")
+    finished = sum(bool(r.get("finished")) for r in runs)
+    if finished < len(runs):
+        lines.append(f"{len(runs) - finished} of these run(s) stopped early: what they did finish is included.")
+    if finished < 3:
+        lines.append("**Fewer than 3 finished runs: this does not yet show how stable the results are.**")
     for entry in combine(runs, marks):
         r, calls = entry["reading"], entry["calls"]
         lines += ["", f"## {entry['provider']} ({entry['model']}), {entry['runs']} run(s)"

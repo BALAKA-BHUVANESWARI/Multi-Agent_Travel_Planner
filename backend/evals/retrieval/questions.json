@@ -1,0 +1,586 @@
+{
+ "about": "Questions about the guides in guides.json. 'evidence' is exact guide text that answers the question: a found passage counts when it holds any of them. An empty list means the guide has no answer. Written by reading the guides, in other words than the guide's where possible; not real travellers' questions. After the first run, the first three results of every method were read for the questions it did not answer first, and 12 more answering texts were added for 10 questions. A text counts only when it states the answer, not when it merely hints at it.",
+ "guides_downloaded": "2026-11-28T11:59:21+00:00",
+ "checked_for_unmarked_answers": [
+  "today",
+  "tfidf",
+  "bm25",
+  "meaning",
+  "both"
+ ],
+ "questions": [
+  {
+   "id": "goa-scooter",
+   "page": "Goa",
+   "question": "How much does it cost to hire a two-wheeler for a day?",
+   "evidence": [
+    "Rentals are around ₹350 a day"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "goa-uber",
+   "page": "Goa",
+   "question": "Can I book an Uber there?",
+   "evidence": [
+    "no taxi service from companies like Ola or Uber",
+    "Uber and Ola are not available in Goa",
+    "Uber and Ola and other ride sharing services with 4 wheelers are banned"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "goa-swim",
+   "page": "Goa",
+   "question": "Which months is the sea safe for a swim?",
+   "evidence": [
+    "safe swimming period in Goa is November to early May"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "goa-drink",
+   "page": "Goa",
+   "question": "Is there a local alcoholic drink I should try?",
+   "evidence": [
+    "cashew feni and coconut feni",
+    "local liquors (basically cashew and coconut feni)",
+    "Do try Urrak. It's a local drink"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "goa-language",
+   "page": "Goa",
+   "question": "What languages will people speak with me?",
+   "evidence": [
+    "Most Goans speak Konkani, English, Hindi, and Marathi"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "jaipur-metro",
+   "page": "Jaipur",
+   "question": "Is there a train running under or above the streets to the old walled city?",
+   "evidence": [
+    "Pink Line Metro runs from Mansarovar to Badi Chaupar"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "jaipur-amber-hours",
+   "page": "Jaipur",
+   "question": "When does Amber Fort open and close?",
+   "evidence": [
+    "8AM-6PM. This massive fort-palace complex"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "jaipur-cannon",
+   "page": "Jaipur",
+   "question": "Where can I see a really huge cannon?",
+   "evidence": [
+    "world's largest cannon, the Jaivana"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "jaipur-solo-woman",
+   "page": "Jaipur",
+   "question": "I am a woman travelling alone. Is it fine to stroll in the old town after the shops shut?",
+   "evidence": [
+    "it might be a bit unsafe, especially for solo women"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "jaipur-gem",
+   "page": "Jaipur",
+   "question": "A young man on a motorbike started chatting to me about foreigners and locals. Could it be a trick?",
+   "evidence": [
+    "youths on motorbikes, who claim that Westerners are unwilling to engage",
+    "Why don't tourists want to talk to me?"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "manali-bus-time",
+   "page": "Manali",
+   "question": "How many hours is the bus ride from Delhi?",
+   "evidence": [
+    "approximate travel time from Delhi to Manali is 14 hours",
+    "depart at around 5PM and reach at 9-10AM next day"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "manali-airport",
+   "page": "Manali",
+   "question": "Which airport is closest?",
+   "evidence": [
+    "nearest airport is Bhuntar (Kullu) Airport"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "manali-fakes",
+   "page": "Manali",
+   "question": "What things sold on the street are likely to be fake?",
+   "evidence": [
+    "Do not buy saffron (kesar), musk (kasturi), or shilajit from street vendors"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "manali-paragliding-risk",
+   "page": "Manali",
+   "question": "Is paragliding there risky?",
+   "evidence": [
+    "Many pilots of these parachutes are un-trained"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "manali-winter",
+   "page": "Manali",
+   "question": "How cold does it get in winter?",
+   "evidence": [
+    "minimum temperature ranges between -15 and -5 °C",
+    "between −15°C (5°F) and 05°C (41°F) in the winter"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "kochi-metro-fare",
+   "page": "Kochi",
+   "question": "How much is a ticket on the metro?",
+   "evidence": [
+    "Fares are based on distance and range from ₹10 to ₹60"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "kochi-ferry",
+   "page": "Kochi",
+   "question": "What is a cheap way to get to Fort Kochi over the water?",
+   "evidence": [
+    "₹6 from Park Jetty in Ernakulam to Fort Kochi",
+    "Fort Kochi to Ernakulam. 4:40AM-9:30PM. 30 services per day. ₹6"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "kochi-night-bus",
+   "page": "Kochi",
+   "question": "How late at night can I still catch a bus?",
+   "evidence": [
+    "very few buses ply after 9:45PM, and none after 10:30PM"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "kochi-carnival",
+   "page": "Kochi",
+   "question": "Is anything big being celebrated around New Year?",
+   "evidence": [
+    "The Cochin Carnival (Dec 20-Jan 2)",
+    "The carnival ends with the Grand Parade on the afternoon of January 1st"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "kochi-cycling",
+   "page": "Kochi",
+   "question": "Where is a good part of town for riding a bicycle?",
+   "evidence": [
+    "Fort Kochi is a perfect place for cycling"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "udaipur-airport-taxi",
+   "page": "Udaipur",
+   "question": "How do I get from the airport into town, and what will it cost?",
+   "evidence": [
+    "Taxis between the airport and the city cost ₹650"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "udaipur-puppets",
+   "page": "Udaipur",
+   "question": "Where can I watch folk dancing and puppets in the evening?",
+   "evidence": [
+    "Dharohar Dance Show",
+    "Puppet Show @ Bharatiya Lok Kala Mandal",
+    "puppet show, nat ka tamasha, dance shows"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "udaipur-art",
+   "page": "Udaipur",
+   "question": "What kind of art is the city known for that I could take home?",
+   "evidence": [
+    "particularly famous for its miniature paintings",
+    "Udaipur-style miniature artwork"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "udaipur-animals",
+   "page": "Udaipur",
+   "question": "Can I volunteer to help injured animals?",
+   "evidence": [
+    "Animal Aid Unlimited"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "udaipur-palace-hours",
+   "page": "Udaipur",
+   "question": "What are the visiting hours of the City Palace?",
+   "evidence": [
+    "9:30AM-5:30PM. A complex of small and big palaces"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "rishikesh-eggs",
+   "page": "Rishikesh",
+   "question": "Will I be able to eat chicken or an omelette there?",
+   "evidence": [
+    "sale of meat, fish, and eggs has been banned in Rishikesh"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "rishikesh-bridge",
+   "page": "Rishikesh",
+   "question": "Can I still walk across the old Lakshman Jhula?",
+   "evidence": [
+    "Lakshman Jhula is closed to pedestrian crossing",
+    "Lakshman Jhula was closed to pedestrian traffic"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "rishikesh-beatles",
+   "page": "Rishikesh",
+   "question": "Where did the Beatles stay?",
+   "evidence": [
+    "Historic ashram where The Beatles stayed",
+    "Beatles visited Maharishi Mahesh Yogi's ashram",
+    "a visit to Maharishi Mahesh Yogi's ashram"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "rishikesh-airport",
+   "page": "Rishikesh",
+   "question": "What is the nearest place to fly into?",
+   "evidence": [
+    "Dehradun's Jolly Grant Airport"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "rishikesh-yoga-course",
+   "page": "Rishikesh",
+   "question": "How long does the basic yoga teacher course take?",
+   "evidence": [
+    "200-hour courses typically run from about two to four weeks"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "hampi-station",
+   "page": "Hampi",
+   "question": "Which railway station should I get off at?",
+   "evidence": [
+    "nearest railway station is Hosapete Junction"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "hampi-monkeys",
+   "page": "Hampi",
+   "question": "Do I need to worry about animals grabbing my things?",
+   "evidence": [
+    "watch out for monkeys"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "hampi-clothes",
+   "page": "Hampi",
+   "question": "How should I dress when I visit the temple ruins?",
+   "evidence": [
+    "cover up and do not show too much skin"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "hampi-last-boat",
+   "page": "Hampi",
+   "question": "What time does the final river crossing leave?",
+   "evidence": [
+    "Last boat around 5PM"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "hampi-heat",
+   "page": "Hampi",
+   "question": "Which months are too hot to go?",
+   "evidence": [
+    "Avoid travelling to Hampi during the months of April and May"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "ooty-airport",
+   "page": "Ooty",
+   "question": "Can I fly straight into Ooty?",
+   "evidence": [
+    "Ooty has no airport"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "ooty-toy-train",
+   "page": "Ooty",
+   "question": "Tell me about the old heritage mountain train.",
+   "evidence": [
+    "The Nilgiri Mountain Railway (NMR) connects Ooty with Mettupalayam",
+    "The charming Nilgiri Mountain Railway (NMR)"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "ooty-gifts",
+   "page": "Ooty",
+   "question": "What should I bring back as presents?",
+   "evidence": [
+    "local products like tea, eucalyptus oil, chocolates",
+    "Ooty is famous for its chocolates"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "ooty-church",
+   "page": "Ooty",
+   "question": "Which is the oldest church in town?",
+   "evidence": [
+    "St. Stephen's Church is the oldest Church in Ooty"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "ooty-auto-fare",
+   "page": "Ooty",
+   "question": "What is the least an auto will charge me?",
+   "evidence": [
+    "Rickshaws charge a minimum of ₹30"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "varanasi-photos",
+   "page": "Varanasi",
+   "question": "Can I take pictures where the bodies are burned?",
+   "evidence": [
+    "do not take photographs of cremations"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "varanasi-shoes",
+   "page": "Varanasi",
+   "question": "Do I have to take my footwear off at temples?",
+   "evidence": [
+    "take off your shoes or sandals"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "varanasi-hotel-scam",
+   "page": "Varanasi",
+   "question": "My driver says the hotel I booked is closed. Should I believe him?",
+   "evidence": [
+    "driver will inevitably tell you that the hotel that you wish to go to has burned down"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "varanasi-air",
+   "page": "Varanasi",
+   "question": "How bad is the air quality?",
+   "evidence": [
+    "one of the most polluted cities in the world"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "varanasi-sarnath",
+   "page": "Varanasi",
+   "question": "What would a return trip to Sarnath cost?",
+   "evidence": [
+    "Sarnath (10 km), cost ₹500 there and back",
+    "₹700 return, including an hour waiting time"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "amritsar-head",
+   "page": "Amritsar",
+   "question": "Do I need to cover my hair at the Golden Temple?",
+   "evidence": [
+    "both men and women are required to cover their heads"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "amritsar-breakfast",
+   "page": "Amritsar",
+   "question": "What is the famous thing to eat in the morning?",
+   "evidence": [
+    "famous for Amritsari Kulcha"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "amritsar-drive",
+   "page": "Amritsar",
+   "question": "How long does it take to come by road from New Delhi?",
+   "evidence": [
+    "It takes around 6–7 hours from New Delhi"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "amritsar-border",
+   "page": "Amritsar",
+   "question": "What happens at the evening ceremony on the Pakistan border?",
+   "evidence": [
+    "Flag lowering ceremony – The ceremony at the Wagah (Attari) border"
+   ],
+   "split": "tune"
+  },
+  {
+   "id": "amritsar-night",
+   "page": "Amritsar",
+   "question": "Is the Golden Temple open late at night?",
+   "evidence": [
+    "The complex is open 24/7"
+   ],
+   "split": "test"
+  },
+  {
+   "id": "none-goa-car-seat",
+   "page": "Goa",
+   "question": "Can I get a taxi that has a car seat for my baby?",
+   "evidence": [],
+   "split": "tune"
+  },
+  {
+   "id": "none-goa-vegan-class",
+   "page": "Goa",
+   "question": "Where can I join a vegan cooking class?",
+   "evidence": [],
+   "split": "test"
+  },
+  {
+   "id": "none-jaipur-wheelchair",
+   "page": "Jaipur",
+   "question": "Can I hire a wheelchair at Amber Fort?",
+   "evidence": [],
+   "split": "tune"
+  },
+  {
+   "id": "none-jaipur-drone",
+   "page": "Jaipur",
+   "question": "Am I allowed to fly a drone over the palaces?",
+   "evidence": [],
+   "split": "test"
+  },
+  {
+   "id": "none-manali-pharmacy",
+   "page": "Manali",
+   "question": "Which medical store stays open all night?",
+   "evidence": [],
+   "split": "tune"
+  },
+  {
+   "id": "none-manali-dog-bus",
+   "page": "Manali",
+   "question": "Can I take my dog on the bus from Delhi?",
+   "evidence": [],
+   "split": "test"
+  },
+  {
+   "id": "none-kochi-luggage",
+   "page": "Kochi",
+   "question": "Where can I leave my bags for a few hours?",
+   "evidence": [],
+   "split": "tune"
+  },
+  {
+   "id": "none-kochi-tipping",
+   "page": "Kochi",
+   "question": "How much should I tip at a restaurant?",
+   "evidence": [],
+   "split": "test"
+  },
+  {
+   "id": "none-udaipur-laundry",
+   "page": "Udaipur",
+   "question": "Is there a laundry service near the lake?",
+   "evidence": [],
+   "split": "tune"
+  },
+  {
+   "id": "none-rishikesh-raft-age",
+   "page": "Rishikesh",
+   "question": "What is the minimum age for river rafting?",
+   "evidence": [],
+   "split": "test"
+  },
+  {
+   "id": "none-hampi-wheelchair",
+   "page": "Hampi",
+   "question": "Can someone in a wheelchair get around the ruins?",
+   "evidence": [],
+   "split": "tune"
+  },
+  {
+   "id": "none-ooty-sim",
+   "page": "Ooty",
+   "question": "Where can I buy a SIM card?",
+   "evidence": [],
+   "split": "test"
+  },
+  {
+   "id": "none-varanasi-pool",
+   "page": "Varanasi",
+   "question": "Which hotel has a swimming pool?",
+   "evidence": [],
+   "split": "tune"
+  },
+  {
+   "id": "none-amritsar-metro",
+   "page": "Amritsar",
+   "question": "Which metro line goes to the Golden Temple?",
+   "evidence": [],
+   "split": "test"
+  },
+  {
+   "id": "none-amritsar-charging",
+   "page": "Amritsar",
+   "question": "Where can I charge my electric car?",
+   "evidence": [],
+   "split": "tune"
+  }
+ ]
+}

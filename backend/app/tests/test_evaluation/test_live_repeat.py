@@ -117,8 +117,11 @@ def test_saved_runs_are_put_together_and_changes_between_runs_are_named(tmp_path
     assert entry["calls"]["made"] == sum(r["calls_used"] for r in found)
     assert entry["claims"]["chat"]["answers"] == 3 == entry["claims"]["chat"]["judged"]
     report = repeat.text(found, left_out)
-    assert "3 run(s) combined" in report and "Fewer than 3 runs" not in report and "Reply time" in report
+    assert "3 run(s) combined" in report and "Fewer than 3 finished runs" not in report and "Reply time" in report
     assert "pretend_secret" not in report
+    stopped = [*found[:2], {**found[2], "finished": False}]
+    report = repeat.text(stopped, left_out)
+    assert "1 of these run(s) stopped early" in report and "Fewer than 3 finished runs" in report
 
 
 def test_older_and_different_runs_are_left_out_and_said_so(tmp_path):
@@ -129,8 +132,16 @@ def test_older_and_different_runs_are_left_out_and_said_so(tmp_path):
     assert len(found) == 1
     assert left_out == {"older_way_of_measuring": 1, "other_code_or_cases": 1, "beyond_the_limit_asked_for": 1}
     report = repeat.text(found, left_out)
-    assert "Fewer than 3 runs" in report and "older way of measuring" in report
+    assert "Fewer than 3 finished runs" in report and "older way of measuring" in report
     assert "No run to report yet" in repeat.text(*repeat.comparable([old]))
+
+
+def test_a_provider_a_stopped_run_never_reached_gets_no_section(tmp_path):
+    full = run(tmp_path, Pretend(), small(reading=1), pause=0)
+    stopped = {**copy.deepcopy(full), "finished": False,
+               "providers": {**full["providers"], "gemini": {"model": ""}}}
+    assert [e["provider"] for e in repeat.combine([full, stopped])] == ["groq"]
+    assert "## gemini" not in repeat.text([full, stopped], {})
 
 
 def test_few_calls_give_no_nine_in_ten_figure():
