@@ -61,7 +61,7 @@ _GIVEN_UP: set[tuple] = set()          # still being fetched, and a plan has alr
 
 def forget_recent() -> None:
     """Drop everything remembered about recent lookups (tests)."""
-    for memory in (_PLACES_CACHE, _RESTAURANTS_CACHE, _FAILED, _EMPTY, _RUNNING, _GIVEN_UP):
+    for memory in (_PLACES_CACHE, _RESTAURANTS_CACHE, _NEARBY_CACHE, _FAILED, _EMPTY, _RUNNING, _GIVEN_UP):
         memory.clear()
 
 
@@ -81,10 +81,10 @@ def _skip_for_now(key: tuple) -> list | None:
 
 
 def gave_up_waiting(kind: str, lat: float, lon: float, radius_m: int) -> None:
-    """A plan stopped waiting for a "places" or "restaurants" lookup. While that lookup is still running, later
+    """A plan stopped waiting for a "places", "restaurants" or "nearby" lookup. While that lookup is still running, later
     plans and replans go on without it at once. Its answer is kept as usual when it arrives."""
     key = (round(lat, 2), round(lon, 2), radius_m)
-    key = ("r",) + key if kind == "restaurants" else key
+    key = {"restaurants": ("r",), "nearby": ("n",)}.get(kind, ()) + key
     if key in _RUNNING:
         _GIVEN_UP.add(key)
         if key not in _RUNNING:                      # it finished in between
@@ -138,17 +138,49 @@ def place_elements(lat: float, lon: float, radius_m: int, post: Callable[[str], 
     return elements
 
 
+NEARBY_RADIUS = 8000
+_NEARBY_CACHE: dict[tuple, list] = {}
+
+
 @observe.retrieval("openstreetmap.nearby")
-def nearby(lat: float, lon: float, radius_m: int = 8000, limit: int = 8,
-           post: Callable[[str], dict] = _post) -> list[dict]:
+def nearby(lat: float, lon: float, radius_m: int = NEARBY_RADIUS, limit: int = 8,
+           post: Callable[[str], dict] | None = None) -> list[dict]:
+    """A few named sights around a point. Cached in memory and on disk (30 days); [] on any failure."""
+    key = (round(lat, 2), round(lon, 2), radius_m)
+    disk_key = f"osm-nearby:v1:{key[0]},{key[1]},{radius_m},{limit}"
+    if (key, limit) in _NEARBY_CACHE:
+        observe.note_cache(True, "memory")
+        return _NEARBY_CACHE[(key, limit)]
+    cached = cache.get(disk_key)
+    if cached:
+        _NEARBY_CACHE[(key, limit)] = cached
+        return cached
+    memo = ("n",) + key
+    skipped = _skip_for_now(memo)
+    if skipped is not None:
+        return skipped
     q = (f'[out:json][timeout:8];(node(around:{radius_m},{lat},{lon})["tourism"~"attraction|museum|viewpoint"]'
          f'["name"];way(around:{radius_m},{lat},{lon})["tourism"~"attraction|museum|viewpoint"]["name"];);'
          f"out center {limit * 3};")
+    _RUNNING.add(memo)
     try:
-        data = post(q)
+        out = _nearby_names((post or _post)(q), limit)
+        if out:                          # saved before the lookup counts as finished, so a replan finds it
+            _NEARBY_CACHE[(key, limit)] = out
+            cache.put(disk_key, out)
+        else:
+            _EMPTY[memo] = time.monotonic()
     except Exception as e:
         observe.problem(e)
+        _FAILED[memo] = time.monotonic()
         return []
+    finally:
+        _RUNNING.discard(memo)
+        _GIVEN_UP.discard(memo)
+    return out
+
+
+def _nearby_names(data: dict, limit: int) -> list[dict]:
     seen, out = set(), []
     for el in data.get("elements", []):
         tags = el.get("tags", {})

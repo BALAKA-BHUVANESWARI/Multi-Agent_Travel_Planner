@@ -1,6 +1,7 @@
 """Tools: sights, restaurants and local travel tips."""
 from __future__ import annotations
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from app.core import config
@@ -16,6 +17,7 @@ from app.tools.common import clean_geo, country_of, destination_info, safe_resul
 
 ENOUGH_FAST_SIGHTS = 6        # Wikivoyage + Wikipedia sights that make waiting for OpenStreetMap optional
 OSM_GRACE = 4.0               # seconds to wait for OpenStreetMap in that case
+NEARBY_GRACE = 4.0            # curated places: seconds to wait for the optional "also nearby" ideas
 
 
 def _search_places_generated(destination: str, d: dict, geo: dict, prefs: list[str]) -> dict:
@@ -74,12 +76,19 @@ def search_places(destination: str, preferences: list | None = None, destination
     attributions = ["Curated list (hand-entered estimates)"]
     nearby: list[dict] = []
     if config.real_data_enabled():
-        chunks = wikivoyage.load_chunks(d["wikivoyage"])
+        pool = ThreadPoolExecutor(max_workers=2)               # asked at the same time
+        started = time.monotonic()
+        f_tips = pool.submit(observe.carry(wikivoyage.load_chunks), d["wikivoyage"])
+        f_near = pool.submit(observe.carry(osm.nearby), d["lat"], d["lon"])
+        chunks = safe_result(f_tips, [], label="wikivoyage.guide_text")
+        nearby = safe_result(f_near, [], timeout=_left(NEARBY_GRACE, started), label="openstreetmap.nearby")
+        if not f_near.done():                                  # it finishes in the background and is kept
+            osm.gave_up_waiting("nearby", d["lat"], d["lon"], osm.NEARBY_RADIUS)
+        pool.shutdown(wait=False)
         for c in chunks:
             kb.add(c, source="wikivoyage")
         if chunks:
             attributions.append(wikivoyage.ATTRIBUTION)
-        nearby = osm.nearby(d["lat"], d["lon"])
         if nearby:
             attributions.append(osm.ATTRIBUTION)
     curated_names = {p["name"].lower() for p in d["places"]}
@@ -94,7 +103,14 @@ def search_places(destination: str, preferences: list | None = None, destination
             "attribution": attributions, "data_quality": "curated"}
 
 
-DINING_GRACE = 25.0          # seconds to wait for the (often slow) OSM restaurant lookup
+# Seconds to wait for the (often slow) OSM restaurant lookup, counted from when it was started. It keeps running
+# afterwards and its answer is kept for the next plan.
+DINING_GRACE_WITH_GUIDE = 4.0   # Wikivoyage already gave restaurants to show
+DINING_GRACE = 10.0             # Wikivoyage gave none, so the map is the only source
+
+
+def _left(limit: float, started: float) -> float:
+    return max(0.0, limit - (time.monotonic() - started))
 
 
 def search_dining(destination: str, destination_geo: dict | None = None) -> dict:
@@ -108,14 +124,18 @@ def search_dining(destination: str, destination_geo: dict | None = None) -> dict
         return {**empty, "note": "Restaurant suggestions need live data (set REAL_DATA=1); none were loaded."}
     radius = 1500 if (g.get("population") or 0) >= 500_000 else 3500
     pool = ThreadPoolExecutor(max_workers=2)
+    centre = {"lat": d["lat"], "lon": d["lon"]}
+    started = time.monotonic()
     f_wv = pool.submit(observe.carry(wikivoyage.eat_listings), d["wikivoyage"])
     f_osm = pool.submit(observe.carry(osm.restaurant_elements), d["lat"], d["lon"], radius)
     wv = safe_result(f_wv, [], label="wikivoyage.restaurants")
-    osm_els = safe_result(f_osm, [], timeout=DINING_GRACE, label="openstreetmap.restaurants")
+    from_guide = dining.build_dining(wv, centre)               # what could be shown without the map
+    limit = DINING_GRACE_WITH_GUIDE if any(from_guide.values()) else DINING_GRACE
+    osm_els = safe_result(f_osm, [], timeout=_left(limit, started), label="openstreetmap.restaurants")
     if not f_osm.done():
         osm.gave_up_waiting("restaurants", d["lat"], d["lon"], radius)
     pool.shutdown(wait=False)
-    result = dining.build_dining(wv + osm_els, {"lat": d["lat"], "lon": d["lon"]})
+    result = dining.build_dining(wv + osm_els, centre)
     if not (result["veg"] or result["nonveg"] or result["other"]):
         return {**empty, "note": "No restaurant data could be loaded for this place right now; try again later."}
     attribution = ([wikivoyage.ATTRIBUTION] if wv else []) + ([osm.ATTRIBUTION] if osm_els else [])

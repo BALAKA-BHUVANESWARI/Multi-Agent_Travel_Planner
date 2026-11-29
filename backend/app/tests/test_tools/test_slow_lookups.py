@@ -41,6 +41,7 @@ def finished():
 def dining(monkeypatch):
     monkeypatch.setenv("REAL_DATA", "1")
     monkeypatch.setattr(places_tools, "DINING_GRACE", 0.2)
+    monkeypatch.setattr(places_tools, "DINING_GRACE_WITH_GUIDE", 0.05)
     monkeypatch.setattr(osm, "restaurant_elements", osm.live_restaurant_elements)    # not the offline stand-in
     monkeypatch.setattr(wikivoyage, "eat_listings", lambda *a, **k: [])
     place = {"slug": "x-it", "name": "X", "lat": HERE[0], "lon": HERE[1], "cc": "IT", "population": 45}
@@ -119,3 +120,132 @@ def test_the_records_say_why_it_was_skipped(dining, monkeypatch):
     assert [(s["status"], s["attrs"].get("reason")) for s in steps] == [("skipped", "still_running")]
     overpass.release.set()
     finished()
+
+
+# ---------------------------------------------------------------- how long a plan waits
+GUIDE_EATERY = {"type": "wv", "tags": {"name": "Trattoria Uno", "amenity": "restaurant",
+                                       "description:en": "Famous for fish."}}
+
+
+def _released_after(overpass, seconds):
+    timer = threading.Timer(seconds, overpass.release.set)
+    timer.start()
+    return timer
+
+
+def _names(result):
+    return {r["name"] for key in ("veg", "nonveg", "other") for r in result[key]}
+
+
+@pytest.fixture
+def waits(dining, monkeypatch):
+    monkeypatch.setattr(places_tools, "DINING_GRACE", 1.5)
+    monkeypatch.setattr(places_tools, "DINING_GRACE_WITH_GUIDE", 0.1)
+    return dining
+
+
+def test_with_restaurants_from_the_guide_the_plan_waits_only_briefly_for_the_map(waits, monkeypatch):
+    monkeypatch.setattr(wikivoyage, "eat_listings", lambda *a, **k: [GUIDE_EATERY])
+    overpass = Overpass([CAFE] * 8)
+    monkeypatch.setattr(osm, "_post_with_mirrors", overpass)
+    result, waited = waits()
+    assert 0.1 <= waited < 1.0
+    assert _names(result) == {"Trattoria Uno"} and result["data_quality"] == "wikivoyage"
+    overpass.release.set()
+    finished()
+    later, _ = waits()                                        # the map's late answer is kept for next time
+    assert _names(later) == {"Trattoria Uno", "Green Leaf"}
+
+
+def test_with_none_from_the_guide_the_plan_gives_the_map_longer(waits, monkeypatch):
+    overpass = Overpass([CAFE] * 8)
+    monkeypatch.setattr(osm, "_post_with_mirrors", overpass)
+    timer = _released_after(overpass, 0.4)                    # later than the short wait, within the longer one
+    result, _ = waits()
+    timer.join()
+    assert _names(result) == {"Green Leaf"}
+    finished()
+
+
+def test_a_guide_listing_too_far_to_show_does_not_count(waits, monkeypatch):
+    far = {"type": "wv", "tags": {**GUIDE_EATERY["tags"], "x_lat": HERE[0] + 1, "x_lon": HERE[1]}}
+    monkeypatch.setattr(wikivoyage, "eat_listings", lambda *a, **k: [far])
+    overpass = Overpass([CAFE] * 8)
+    monkeypatch.setattr(osm, "_post_with_mirrors", overpass)
+    timer = _released_after(overpass, 0.4)
+    result, _ = waits()
+    timer.join()
+    assert _names(result) == {"Green Leaf"}
+    finished()
+
+
+SPOT = {"elements": [{"tags": {"name": "Old Lighthouse", "tourism": "viewpoint"}}]}
+
+
+@pytest.fixture
+def curated(monkeypatch):
+    monkeypatch.setenv("REAL_DATA", "1")
+    monkeypatch.setattr(places_tools, "NEARBY_GRACE", 0.2)
+    monkeypatch.setattr(wikivoyage, "load_chunks", lambda *a, **k: [])
+
+    def search():
+        started = time.monotonic()
+        result = places_tools.search_places("goa")
+        return result, time.monotonic() - started
+    return search
+
+
+class SlowNearby(Overpass):
+    def __call__(self, query, timeout=0, budget=0):
+        super().__call__(query)
+        return self.answer
+
+
+def test_slow_nearby_ideas_are_not_waited_for_and_are_kept_when_they_arrive(curated, monkeypatch):
+    server = SlowNearby(SPOT)
+    monkeypatch.setattr(osm, "_post", server)
+    first, waited = curated()
+    assert 0.2 <= waited < 1.5 and first["nearby"] == [] and first["candidates"]
+    again, waited = curated()                                 # a replan: no second wait, no second request
+    assert waited < 0.15 and again["nearby"] == [] and server.calls == 1
+    server.release.set()
+    finished()
+    later, _ = curated()
+    assert [n["name"] for n in later["nearby"]] == ["Old Lighthouse"] and server.calls == 1
+    osm.forget_recent()                                       # also kept on disk
+    assert curated()[0]["nearby"] == later["nearby"] and server.calls == 1 and not osm._GIVEN_UP
+
+
+@pytest.mark.parametrize("answer", [{"elements": []}, OSError("busy")])
+def test_empty_or_failed_nearby_ideas_are_not_asked_again_at_once(curated, monkeypatch, answer):
+    calls = []
+
+    def server(query, timeout=0):
+        calls.append(query)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    monkeypatch.setattr(osm, "_post", server)
+    for _ in range(3):
+        assert curated()[0]["nearby"] == []
+    assert len(calls) == 1
+
+
+def test_the_guide_text_and_nearby_ideas_are_fetched_at_the_same_time(curated, monkeypatch):
+    both = threading.Barrier(2, timeout=3)                    # breaks unless the two run together
+    met = []
+
+    def tips(*a, **k):
+        both.wait()
+        met.append("tips")
+        return []
+
+    def server(query, timeout=0):
+        both.wait()
+        met.append("nearby")
+        return SPOT
+    monkeypatch.setattr(wikivoyage, "load_chunks", tips)
+    monkeypatch.setattr(places_tools, "NEARBY_GRACE", 3.0)
+    monkeypatch.setattr(osm, "_post", server)
+    result, _ = curated()
+    assert sorted(met) == ["nearby", "tips"] and [n["name"] for n in result["nearby"]] == ["Old Lighthouse"]
