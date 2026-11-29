@@ -5,12 +5,37 @@ import { canRecord, MAX_SECONDS, useVoiceInput } from "../../hooks/useVoiceInput
 const MAX_CHARS = 1000;
 const MIC_LABEL = { idle: "Speak", starting: "Starting…", recording: "Stop", working: "Reading…" };
 
+// The guide's own words, so that a warning next to the quote is not lost. The quoted words are highlighted.
+function GuideSource({ guide }) {
+  const at = guide.passage ? guide.passage.indexOf(guide.quote) : -1;
+  return (
+    <div className="chat-guide">
+      {guide.passage && (
+        <>
+          <p className="chat-guide-head">The guide’s own words{guide.section ? ` (${guide.section})` : ""}:</p>
+          <blockquote>
+            {at < 0 ? guide.passage : (
+              <>{guide.passage.slice(0, at)}<mark>{guide.quote}</mark>{guide.passage.slice(at + guide.quote.length)}</>
+            )}
+          </blockquote>
+        </>
+      )}
+      <a href={guide.url} target="_blank" rel="noopener noreferrer">Read the {guide.page} guide ↗</a>
+      <p>{guide.credit}{guide.revised ? `. Guide version of ${guide.revised}` : ""}. It may be out of date.</p>
+    </div>
+  );
+}
+
 function Message({ message, latest, outdated, busy, onSend, onShowPlan, onEmergency }) {
   return (
     <div className={`chat-msg ${message.from} ${message.failed ? "failed" : ""}`}>
       <div className="bubble">
         {message.text}
         {message.ai && <div className="chat-ai">AI answer based on your plan. Check important details.</div>}
+        {message.aiGuide && (
+          <div className="chat-ai">AI answer from a travel guide. It can be wrong: read the guide’s words below.</div>
+        )}
+        {message.guide && <GuideSource guide={message.guide} />}
         {message.actions?.includes("show_plan") && (
           <button type="button" className="chat-link" onClick={onShowPlan}>Show the plan →</button>
         )}

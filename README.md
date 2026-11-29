@@ -31,6 +31,7 @@ Built on **LangGraph** and **MCP**. It runs on free tiers and free data sources,
 | Photos in the day plan | Thumbnails under each sight, a full-screen gallery with up to 24 photos, labelled example photos for flexible suggestions such as dinner, and links to Google Images and Maps |
 | Choose how to travel | Flight, train, bus, car or bike, with price, time and estimated emissions side by side |
 | Chatbot with voice input | Plan, change and ask about a trip by typing or speaking. You check the text before it is sent, and only the buttons can book or cancel |
+| Answers from travel guides | Ask about the destination in the chat: a short AI answer with the guide’s own passage and a source link, or "not enough information" |
 | Change the plan by chatting | "make it cheaper", "add 1 person", "go by train", "more food" |
 | Get suggestions | Leave the destination out and compare places that fit your budget |
 | Plan for a group | Everyone's likes and dislikes, with a fairness report |

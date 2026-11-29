@@ -5,8 +5,9 @@ and answer questions about the plan on screen. It can never approve, book or can
 misheard or mistyped word cannot book anything.
 
 The server keeps no chat history. The page says which plan is on screen (its thread id), and everything else comes
-from that saved plan. What the message means is decided by rules; an AI model is only asked to word an answer when
-no rule can, and it sees nothing but the plan.
+from that saved plan. What the message means is decided by rules. An AI model is only asked when no rule can answer:
+a question about the destination goes with passages of its travel guide (``guide_chat``), and a question about the
+plan goes with nothing but the plan.
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ from datetime import date
 from app.core.utils import fmt_inr
 from app.data import gazetteer
 from app.observability import recorder as observe
-from app.services import ai_guard, fact_checks
+from app.services import ai_guard, fact_checks, guide_answer, guide_chat
 from app.services import request_parser as parser
 from app.services.export_service import travel_heading
 from app.services.feedback_parser import parse_feedback
@@ -77,6 +78,13 @@ def is_separate_request(text: str) -> bool:
         return True
     _, destination, _ = parser.parse_places(text)
     return bool(destination and parser.parse_days(text))
+
+
+# "guide: ..." asks the travel guide even when the plan has something to say about the words used
+_GUIDE_ASK = re.compile(r"^guide\s*:\s*(?=\S)", re.I)
+# about the traveller's own plan, which a travel guide knows nothing of
+_OWN_PLAN = re.compile(r"\b(my|our)\s+(plan|trip|itinerary|budget|hotel|stay|booking|schedule|days?|flight|train|bus)\b|"
+                       r"\b(this|the)\s+(plan|trip|itinerary|schedule)\b|\bday\s*\d", re.I)
 
 
 # ------------------------------------------------------------------ answering the planner's question
@@ -189,6 +197,10 @@ def complete_request(state: dict, text: str) -> str:
 # ------------------------------------------------------------------ answers from the saved plan
 def _name(constraints: dict, role: str) -> str:
     return (constraints.get(f"{role}_geo") or {}).get("name") or str(constraints.get(role) or "").title()
+
+
+def destination_name(state: dict) -> str:
+    return _name(state.get("constraints") or {}, "destination")
 
 
 def _day_text(day: dict) -> str:
@@ -360,8 +372,8 @@ def ai_answer(state: dict, text: str, llm) -> str | None:
 
 # ------------------------------------------------------------------ the conversation
 def reply(text: str, source: str = "rules", result: dict | None = None, suggestions: list | None = None,
-          actions: list | None = None) -> dict:
-    return {"reply": text, "source": source, "result": result,
+          actions: list | None = None, guide: dict | None = None) -> dict:
+    return {"reply": text, "source": source, "result": result, "guide": guide,
             "suggestions": [{"label": s, "send": s} if isinstance(s, str) else s for s in suggestions or []],
             "actions": actions or []}
 
@@ -423,10 +435,29 @@ def describe(state: dict) -> dict:
     return reply(" ".join(lines), result=state, suggestions=_plan_suggestions(state), actions=["show_plan"])
 
 
-def respond(message: str, state: dict | None, *, plan, revise, ask_ai) -> dict:
+_NO_GUIDE_ANSWER = {
+    "no_guide": "I couldn't get a travel guide for this destination just now.",
+    "no_ai": "I can't answer from the travel guide without a reply from an AI model. You can read the guide yourself.",
+    "not_found": guide_answer.NOT_ENOUGH,
+    "rejected": guide_answer.NOT_ENOUGH,
+}
+
+
+def _guide_reply(shown: dict, got: dict) -> dict:
+    chips = _plan_suggestions(shown)
+    if got["status"] == "answered":
+        return reply(got["answer"], source="guide", guide=guide_chat.shown_source(got), suggestions=chips)
+    return reply(_NO_GUIDE_ANSWER[got["status"]], guide=guide_chat.link(got), suggestions=chips)
+
+
+def respond(message: str, state: dict | None, *, plan, revise, ask_ai, ask_guide=None) -> dict:
     """``state`` is the saved plan on screen, or None. ``plan(text, group)`` and ``revise(feedback)`` run the planner;
-    ``ask_ai(state, question)`` may return an answer or None. There is deliberately no way to approve from here."""
+    ``ask_ai(state, question)`` may return an answer or None; ``ask_guide(state, question)``, when travel guides can
+    be read, returns what ``guide_chat.Guides.ask`` does. There is deliberately no way to approve from here."""
     text = " ".join(message.split())
+    to_guide = _GUIDE_ASK.match(text)
+    if to_guide:
+        text = text[to_guide.end():]
     status = (state or {}).get("status")
     asking = state if status == "needs_info" else None
     shown = state if state and state.get("itinerary") and status != "needs_info" else None
@@ -451,6 +482,14 @@ def respond(message: str, state: dict | None, *, plan, revise, ask_ai) -> dict:
             return reply("Okay, I've dropped that request. Tell me about the trip you want.", actions=["clear"],
                          suggestions=NO_PLAN_SUGGESTIONS)
         return reply("Tell me about the new trip you want.", suggestions=NO_PLAN_SUGGESTIONS)
+
+    if to_guide:
+        if not shown:
+            return reply("Make a plan first. Then I can look things up in its destination's travel guide.",
+                         suggestions=NO_PLAN_SUGGESTIONS)
+        if not ask_guide:
+            return reply("Travel-guide answers are switched off (offline mode).", suggestions=_plan_suggestions(shown))
+        return _guide_reply(shown, ask_guide(shown, text))
 
     constraints = shown.get("constraints") if shown else None
     wants_new = is_separate_request(text) if asking \
@@ -485,12 +524,25 @@ def respond(message: str, state: dict | None, *, plan, revise, ask_ai) -> dict:
                          "to plan a new trip.", actions=["show_plan"])
         return describe(revise(text))
 
+    about_guide = bool(ask_guide) and is_question(text) and not _OWN_PLAN.search(text)
     found = rule_answer(shown, text)
     if found:
-        return reply(found, suggestions=_plan_suggestions(shown))
+        # a rule goes by single words ("how much is a metro ticket?" reads as the budget), so the guide is offered
+        offer = [{"label": "Check the travel guide", "send": f"guide: {text}"}] if about_guide else []
+        return reply(found, suggestions=offer + _plan_suggestions(shown))
+    got = ask_guide(shown, text) if about_guide else None
+    if got and got["status"] == "answered":
+        return _guide_reply(shown, got)
     found = ask_ai(shown, text)
     if found:
-        return reply(found, source="ai", suggestions=_plan_suggestions(shown))
+        # the guide had no answer: the plan's own may still help ("is it too tiring?"). The reply says first that the
+        # guide had none, so the plan's answer is not taken for the guide's, and the guide stays linked
+        if got:
+            found = f"{_NO_GUIDE_ANSWER[got['status']]}\nAbout your plan: {found}"
+        return reply(found, source="ai", suggestions=_plan_suggestions(shown),
+                     guide=guide_chat.link(got) if got else None)
+    if got:
+        return _guide_reply(shown, got)
     return reply("I can't answer that from this plan. Ask me about the cost, travel, hotel, weather, food or a "
                  "particular day, or ask for a change such as “make it cheaper”.",
                  suggestions=_plan_suggestions(shown))

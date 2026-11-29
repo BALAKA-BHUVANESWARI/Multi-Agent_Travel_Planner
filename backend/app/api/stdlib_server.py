@@ -44,12 +44,31 @@ def make_handler(service: PlannerService):
             scheme, _, token = (self.headers.get("Authorization") or "").partition(" ")
             return (token.strip() or None) if scheme.lower() == "bearer" else None
 
+        _body_read = False
+
+        def _read_body(self, n: int) -> bytes:
+            self._body_read = True
+            return self.rfile.read(n)
+
+        def _drop_unread_body(self) -> None:
+            """Read what a route did not need (sign-out, an unknown address, a refused request) before replying.
+            Closing with it still unread can cut the connection before the reply arrives (Windows error 10053).
+            Anything larger than the biggest upload is left alone."""
+            if self._body_read:
+                return
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return
+            if 0 < n <= MAX_AUDIO_BYTES:
+                self._read_body(n)
+
         def _json_body(self) -> dict:
             n = int(self.headers.get("Content-Length") or 0)
             if n > MAX_BODY_BYTES:
                 raise ApiError(413, "request body too large")
             try:
-                return json.loads(self.rfile.read(n) or b"{}")
+                return json.loads(self._read_body(n) or b"{}")
             except ValueError:
                 raise ApiError(400, "invalid JSON")
 
@@ -57,7 +76,7 @@ def make_handler(service: PlannerService):
             n = int(self.headers.get("Content-Length") or 0)
             if not 0 <= n <= MAX_AUDIO_BYTES:
                 raise ApiError(413, "That recording is too long. Keep it under a minute.")
-            return self.rfile.read(n)
+            return self._read_body(n)
 
         def _route(self, method: str):
             path = self.path.split("?")[0].rstrip("/") or "/"
@@ -127,12 +146,16 @@ def make_handler(service: PlannerService):
             raise ApiError(404, "not found")
 
         def _handle(self, method: str):
+            self._body_read = False
             try:
                 status, payload, ctype, *extra = self._route(method)
+                self._drop_unread_body()
                 self._send(status, payload, ctype, headers=extra[0] if extra else None)
             except ApiError as e:
+                self._drop_unread_body()
                 self._send(e.status, {"error": e.message}, retry_after=e.retry_after)
             except Exception as e:           # noqa: BLE001
+                self._drop_unread_body()
                 self._send(500, {"error": f"internal error: {type(e).__name__}"})
 
         def do_GET(self):

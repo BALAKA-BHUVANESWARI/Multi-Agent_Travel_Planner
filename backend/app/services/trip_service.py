@@ -17,7 +17,7 @@ from app.integrations.wikivoyage import ATTRIBUTION as WIKI
 from app.observability import recorder as observe
 from app.observability.privacy import code as short_code
 from app.observability.summary import plan_summary, run_status
-from app.services import chat_service, speech_service
+from app.services import chat_service, guide_chat, speech_service
 from app.services.account_service import AccountError, Accounts
 from app.services.group_service import clean_group
 from app.services.plan_photos import plan_photos
@@ -103,6 +103,7 @@ class PlannerService:
         self.accounts = Accounts(planner.deps.store)
         self._metrics: OrderedDict[str, dict] = OrderedDict()      # last run per thread, for GET
         self.speech_transport = None                               # None: really call the voice service
+        self.guides = guide_chat.Guides()
 
     # ------------------------------------------------------------ shared checks
     def _limit(self, bucket: str, user: dict | None, client: str) -> None:
@@ -304,7 +305,13 @@ class PlannerService:
             self._begin_run()
             return chat_service.ai_answer(shown, question, getattr(self.planner.deps, "llm", None))
 
-        out = chat_service.respond(clean, state, plan=plan, revise=revise, ask_ai=ask_ai)
+        def ask_guide(shown: dict, question: str) -> dict:
+            self._begin_run()
+            return self.guides.ask(chat_service.destination_name(shown), question,
+                                   getattr(self.planner.deps, "llm", None))
+
+        out = chat_service.respond(clean, state, plan=plan, revise=revise, ask_ai=ask_ai,
+                                   ask_guide=ask_guide if guide_chat.enabled() else None)
         observe.run_detail("reply", out.get("reply"))
         observe.set_run(reply_source=out.get("source"), actions=out.get("actions"))
         made = (out.get("result") or {}).get("thread_id")

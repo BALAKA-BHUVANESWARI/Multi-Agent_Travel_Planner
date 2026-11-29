@@ -178,6 +178,7 @@ The **Chat** button (bottom right) opens a chat that uses the same planner as th
 * **Ask:** cost, travel, hotel, weather, food, warnings, booking status or "show day 2" are answered by rules from the
   saved plan. Only a question no rule covers goes to an AI model (Groq, then Gemini, then Ollama). It is given the plan
   but no group names or saved preferences, and its answer is marked as an AI answer. It can be wrong.
+  A question about the destination goes to its travel guide first (next section).
 * **Never from the chat:** approving, booking and cancelling. Those are only the buttons, so a misheard word cannot
   book anything. Visa and entry questions and emergency questions get fixed replies without any AI model: the app
   never says whether a visa is needed, and emergency numbers come only from "Emergency help".
@@ -193,6 +194,35 @@ The **Chat** button (bottom right) opens a chat that uses the same planner as th
   removed.
 * **Limits:** `VOICE_DAILY_LIMIT` (default 100 recordings a day) and 10 recordings a minute. Check your Groq account's
   free limits.
+
+## Answers from travel guides
+
+With a plan on screen, the chat can answer a question about the destination from its English Wikivoyage guide.
+
+* **When:** a question that no rule answers from the plan, and that does not mention your own plan ("my hotel",
+  "this trip", "day 2"). Rules go by single words ("how much is a metro ticket?" reads as the budget), so such a
+  reply has a **Check the travel guide** button. Typing `guide:` before a question asks the guide directly. Visa,
+  entry and emergency questions keep their fixed replies.
+* **How:** the guide is searched by words, and an AI model reads the five best passages. It must quote the sentence
+  that answers. Code checks that the quote is in the passage word for word, and that the answer adds no number, link
+  or place name. Otherwise the chat says there is not enough information in the guide, may add what the AI can say
+  about your plan (marked as such), and links to the guide.
+* **What you see:** the answer, the whole passage with the quote highlighted, a link to the version of the guide that
+  was read, its date, and the credit (CC BY-SA 4.0).
+* **It can be wrong.** The checks show that the quoted words are in the guide, not that the answer reports them
+  correctly. In one test run, read by hand by one reader (an AI assistant), 43 of 65 questions got an answer: 40
+  matched their passage, 2 overstated it or left out a limit, and 1 was seriously wrong (it said cremations in
+  Varanasi may be photographed from a distance; the same passage also says not to photograph cremations). All 15
+  questions the guide cannot answer were refused. Of the 50 it can answer, 7 were not answered. Read the passage, and
+  check anything important elsewhere. Guides can be out of date.
+* **What that run does not cover:** it used search by meaning. The chat searches by words unless you set
+  `GUIDE_SEARCH=meaning` and install the optional model (`backend/requirements-search.txt`). On the search test,
+  words put the right passage in the first five for 42 of 50 questions and meaning for 48. Answers with search by
+  words have not been tested.
+* **Limits:** only the destination's main guide page is read (a big city's district pages are not). It needs
+  `REAL_DATA=1` and an AI key or Ollama. `GUIDE_ANSWERS=0` switches it off.
+* **What is sent:** Wikivoyage gets the destination name. The AI model gets your question and the guide passages,
+  without your plan. A guide that was read is kept on your computer for 30 days.
 
 ## When rain drops an interest
 
@@ -379,18 +409,16 @@ the transcript or the sound. The recordings stay where you put them until you de
 
 Live and voice results are not part of the request records on the other tabs.
 
-### Search over travel guides (a measurement, not a feature yet)
+### Search over travel guides
 
-The planner does not answer questions from travel guides. Before building that, `python evals/run_retrieval_eval.py`
-measures which search finds the right passage: 50 questions with a known answer and 15 without one, on fixed copies of
-10 Wikivoyage guides. A first run with an optional local model (no key; the text stays on your computer) put the right
-passage in the first three results for 48 of the 50 with search by meaning, 40 with BM25 word matching, 45 with both
-combined and 12 with the planner's own text cut. None of the score cut-offs could reliably say "not enough
-information". An answer step for this is built but **not in the chat yet**: an AI model must quote the passage that
-answers, code checks that the quote is really there, and otherwise there is "not enough information".
-`python evals/run_answer_eval.py` tests it with your AI key; how often it is right has not been measured yet. The
-question set is small and was written by one author. Setup, all figures and limits are in
-`backend/evals/retrieval/README.md`.
+`python evals/run_retrieval_eval.py` measures which search finds the right passage: 50 questions with a known answer
+and 15 without one, on fixed copies of 10 Wikivoyage guides. A first run with an optional local model (no key; the
+text stays on your computer) put the right passage in the first three results for 48 of the 50 with search by meaning,
+40 with BM25 word matching, 45 with both combined and 12 with the planner's own text cut. None of the score cut-offs
+could reliably say "not enough information", so the chat does not rely on a score: see
+[Answers from travel guides](#answers-from-travel-guides) for that step and its test results.
+`python evals/run_answer_eval.py` tests the answers with your AI key. The question set is small and was written by
+one author. Setup, all figures and limits are in `backend/evals/retrieval/README.md`.
 
 ### Made-up fact checks
 

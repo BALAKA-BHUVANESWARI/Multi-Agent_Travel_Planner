@@ -43,7 +43,8 @@ export default function ChatWidget({ result, busy, voice, readMembers, onResult,
       if (!mounted.current) return; // signed out meanwhile: the answer belongs to the earlier traveller
       // `about` is the plan on screen that the quick replies belong to
       const about = data.result || (data.actions.includes("clear") ? null : result);
-      add({ from: "bot", text: data.reply, ai: data.source === "ai", suggestions: data.suggestions,
+      add({ from: "bot", text: data.reply, ai: data.source === "ai", aiGuide: data.source === "guide",
+        guide: data.guide, suggestions: data.suggestions,
         actions: data.actions, about });
       if (data.result) onResult(data.result);
       if (data.actions.includes("clear")) onClear();

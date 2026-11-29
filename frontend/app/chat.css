@@ -15,6 +15,13 @@
 .chat-msg.you .bubble { background:var(--brand); border-color:var(--brand); color:#fff; }
 .chat-msg.failed .bubble { border-color:#e2a0a0; background:#fff3f3; }
 .chat-ai { margin-top:6px; font-size:12px; font-style:italic; opacity:.7; }
+.chat-guide { margin-top:8px; padding-top:8px; border-top:1px solid #e1e7f3; font-size:12px; color:#3d4866;
+  white-space:normal; }
+.chat-guide p { margin:4px 0 0; }
+.chat-guide-head { font-weight:700; }
+.chat-guide blockquote { margin:4px 0 6px; padding:6px 8px; border-left:3px solid #cfd8ea; background:#f5f7fc; }
+.chat-guide mark { background:#fff1a8; color:inherit; }
+.chat-guide a { color:var(--brand); font-weight:700; }
 .chat-link { display:block; margin-top:6px; padding:0; border:0; background:none; color:var(--brand); font-weight:700;
   font-size:13px; }
 .chat-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }

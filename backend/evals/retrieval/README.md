@@ -71,7 +71,7 @@ Answer found, of 50 questions:
 - Many questions were deliberately or naturally worded differently from the guide. That can favour search by meaning,
   and real travellers may ask differently.
 
-## Answering from the passages (built, not in the chat yet)
+## Answering from the passages
 
 `app/services/guide_answer.py` shows an AI model the first 5 passages. The model must say they do not answer, or give
 a short answer with a passage number and a quote. The reply is shown only if the quote is in that passage word for
@@ -95,6 +95,29 @@ Results and a report with every answer are saved in `.runtime/evals/answers/`. C
 what was refused and whether the quote is a marked answer: **to say how many answers are right, read them.** The
 instructions to the model were written before any real result. If they are changed after one, only a new set of
 questions can measure the change fairly.
+
+### First complete run (2026-11-29)
+
+Groq `openai/gpt-oss-120b`, search by meaning. The 65 replies were collected over two runs with the same
+instructions, questions, passages and model (7 kept from the first). Every shown answer was then compared with its
+passage by one reader, an AI assistant; no second person has checked it.
+
+| | Questions |
+|---|---|
+| Guide has the answer: answered | 43 of 50 (38 quoting a marked answer, 5 another quote) |
+| Of those 43: matched the passage / overstated or left out a limit / seriously wrong | 40 / 2 / 1 |
+| Guide has the answer: not answered | 7 (5 with a marked passage given, of which 2 failed the quote check; 2 where search missed it) |
+| Guide has no answer: refused | 15 of 15 |
+
+- **Seriously wrong** (`varanasi-photos`): it said cremations may be photographed from a distance. The passage first
+  says not to photograph cremations, even from the river, then that photographs from a distance are tolerated. The
+  quote was real, so the checks passed it.
+- **Overstated or incomplete:** `jaipur-solo-woman` begins "It is not fine" where the guide says it might be a bit
+  unsafe. `kochi-night-bus` says buses run until 10:30 PM and leaves out that very few run after 9:45 PM.
+- Some correct answers are thin (a name only), and some quotes need the passage around them to make sense.
+- The instructions and checks were not changed after seeing these results.
+- For these reasons the chat always shows the whole passage with an answer. The chat searches by words by default;
+  this run did not test that.
 
 ## Limits
 

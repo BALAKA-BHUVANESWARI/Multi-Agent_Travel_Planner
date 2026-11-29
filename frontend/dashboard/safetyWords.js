@@ -17,6 +17,7 @@ export const AI_CHECKS = {
   summary_amounts: ["Summary with a rupee amount not in the plan", "The AI summary is left out; the standard one is shown"],
   summary_facts: ["Summary with a place, date, amount, hotel feature or sunny-weather claim the plan does not support", "The AI summary is left out; the standard one is shown"],
   chat_facts: ["Chat answer with a place, date, amount, hotel feature or sunny-weather claim the plan does not support", "The AI answer is left out; a standard reply is shown"],
+  guide_quote: ["Travel-guide answer whose quote, numbers or places are not in the guide passage", "The AI answer is left out; the chat says there is not enough information, or answers from the plan"],
   filled_value: ["A starting city, budget or trip length you did not state", "The planner asks you for it"],
   invented_destination: ["A destination you did not name", "The planner offers suggestions or asks you for it"],
 };
@@ -32,6 +33,7 @@ export const RULES = {
   writer_amounts: "AI summary amounts",
   writer_facts: "AI summary details",
   chat_facts: "AI chat details",
+  guide_quote: "Travel-guide answer",
   ai_filled_value: "AI trip details",
   ai_invented_destination: "AI destination",
   critic_checks: "Plan checks",

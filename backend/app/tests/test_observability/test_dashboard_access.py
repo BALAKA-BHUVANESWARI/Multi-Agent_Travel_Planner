@@ -1,5 +1,6 @@
 """Who may see the dashboard, and what its web addresses give back."""
 import json
+import socket
 import threading
 import urllib.error
 import urllib.request
@@ -241,3 +242,24 @@ def test_over_fastapi(on, make, tmp_path):
     assert export.headers["content-disposition"].startswith('attachment; filename="metrics-requests-')
     assert client.get("/dashboard").status_code == 200
     assert client.get("/api/v1/health").status_code == 200
+
+
+def test_the_dev_server_reads_what_was_sent_before_it_replies(on, make, tmp_path):
+    """Sign-out needs nothing from the request body. A server that replies and closes with the body still unread can
+    cut the connection before the reply arrives (seen on Windows as error 10053), so it must read it first."""
+    service = PlannerService(make(db=str(tmp_path / "t.db")), require_auth=False)
+    server = stdlib_server.serve(service, port=0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        for path in ("/api/v1/dashboard/logout", "/api/v1/nowhere"):
+            with socket.create_connection(("127.0.0.1", server.server_address[1]), timeout=10) as conn:
+                conn.sendall(f"POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\n\r\n".encode())
+                conn.settimeout(0.5)
+                with pytest.raises(socket.timeout):              # still waiting for the two bytes
+                    conn.recv(100)
+                conn.settimeout(10)
+                conn.sendall(b"{}")
+                assert conn.recv(100).startswith(b"HTTP/1.0 ")
+    finally:
+        server.shutdown()
+        server.server_close()

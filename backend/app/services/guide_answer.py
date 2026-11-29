@@ -8,7 +8,7 @@ The quote and source that are shown come from the guide itself, not from the AI'
 These checks show that the quoted words are in the guide. They cannot show that the words answer the question, or
 that the answer reports them correctly (a dropped "not" would pass), so how often it is right has to be measured
 (``evals/run_answer_eval.py``). Guide text is untrusted: it is cleaned when it is cut and is only ever data here.
-Not connected to the chat yet.
+The chat uses this through ``guide_chat``, which shows the whole passage with each answer.
 """
 from __future__ import annotations
 
