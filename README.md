@@ -24,7 +24,9 @@ Built on **LangGraph** and **MCP**. It runs on free tiers and free data sources,
 
 ## Screenshots
 
-Taken from the app running on a local computer.
+Taken from the app running on a local computer. The home page, plan summary and dashboard pictures were taken before
+“Approve & Save Trip” replaced a mock booking, so they still show some booking wording. Approving a plan now saves it
+and books nothing.
 
 **Plan a trip** with the form or in your own words.
 
@@ -101,7 +103,7 @@ passages; no second person has checked them. Answers with the default word searc
 | World destinations | A second page with 15 popular places around the world, and "Explore more places": type any place name to see it with its top sights and pictures |
 | Plan any destination | A day-by-day itinerary with times, top sights, where to eat (veg and non-veg), a map and a budget breakdown |
 | Photos in the day plan | Thumbnails under each sight, a full-screen gallery with up to 24 photos, labelled example photos for flexible suggestions such as dinner, and links to Google Images and Maps |
-| Approve & Save Trip | A summary to check (destination, dates, travellers, hotel, transport, estimated total), a confirmation, then the trip is saved to My Trips. Guests' saved trips are listed in their browser |
+| Approve & Save Trip | Check a summary (destination, dates, travellers, hotel, transport, estimated total) and confirm. The trip is saved to My Trips; nothing is booked or paid for. A guest's list is kept in that browser only. If the step fails, the reason shows next to the buttons |
 | Choose how to travel | Flight, train, bus, car or bike, with price, time and estimated emissions side by side |
 | Chatbot with voice input | Plan, change and ask about a trip by typing or speaking. You check the text before it is sent, and only the buttons can approve, save or cancel |
 | Chat follow-up memory | “and the next one?”, or “how much is it?” after the hotel, is understood from your last few messages, which are used for that reply only. It helps the chat only: the planning agents do not learn from it. AI answers to follow-ups can be wrong ([test results](docs/features.md#follow-up-questions-in-the-chat)) |
@@ -167,6 +169,7 @@ change requests, so a run can never loop forever. See [docs/architecture.md](doc
 │   │   ├── database/        # SQLite connection, tables, queries
 │   │   ├── core/            # configuration, security, rate limits, caching, tracing
 │   │   └── tests/           # grouped by layer
+│   ├── evaluation/          # case-by-case checks of the planner and its agents
 │   ├── evals/               # test cases, offline, live and voice test runners, latest report
 │   ├── requirements.txt
 │   └── Dockerfile
@@ -248,11 +251,16 @@ All routes start with `/api/v1`. FastAPI serves interactive documentation at `/d
 ```bash
 cd backend
 python -m pytest              # offline and repeatable: tests never call outside services or use your keys
+python -m evaluation.run_evaluation   # checks the planner and its agents case by case, offline
 python evals/run_evals.py     # compares the agent graph with a single-agent baseline; checks dates, phrasings and chat
 python evals/run_followup_eval.py     # chat follow-ups such as "and the next one?"; --no-history to compare
 python evals/run_live_evals.py --list     # optional live AI tests with your keys (at most 100 calls a run)
 python evals/run_voice_test.py --list     # optional voice test
 ```
+
+The case-by-case evaluation had 180 planner cases on 2026-11-29: 158 passed, 0 failed and 22 are marked **not
+supported** (things the planner cannot do yet). Its 92 checks of the evaluators themselves passed. See
+[what it covers](backend/evaluation/README.md).
 
 The metrics dashboard's Evaluations tab shows the saved results ([details](docs/features.md#evaluations)). The
 offline cases can also list **known gaps** in how requests are read; none are listed at the moment.
