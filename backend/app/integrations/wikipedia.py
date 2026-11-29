@@ -3,7 +3,8 @@
 Why: the free Overpass servers are often at capacity, so this is a reliable second source of named sights.
 Each nearby article has a short Wikidata description ("Fort in Rajasthan", "Museum in Paris"); keywords in
 it decide whether the article is a visitable sight and what kind. Schools, stations, villages, constituencies and
-defunct places match nothing and are dropped. Results are returned in the same tag shape as OpenStreetMap
+defunct places match nothing and are dropped, and so is an article about something that happened ("2019 church fire
+in Paris"), whatever building it names. Results are returned in the same tag shape as OpenStreetMap
 elements so one builder handles every source. Article length is a rough notability signal (stubs are ignored).
 Geosearch returns the nearest pages first, so for a huge city it covers the centre best: that is what the
 other sources are for. Text is untrusted and sanitised downstream.
@@ -53,6 +54,20 @@ _NOT_A_SIGHT = re.compile(r"\b(school|college|university|railway|station|airport
                           r"tehsil|municipality|neighbou?rhood|suburb|hospital|company|cricket|football|"
                           r"stadium|constituency|river|highway|road|high school|campus)\b")
 _GONE = re.compile(r"\b(defunct|demolished|destroyed|former|dissolved|abolished|disused|closed)\b")
+# What a description says the thing is comes before its first linking word: "2019 church fire | in Paris" is a fire,
+# while "memorial | to the massacre" is a memorial.
+_LINKS_ON = re.compile(r"[,(;]|\b(?:in|at|on|of|to|for|about|by|near|from|with|against|during|between|after|before|since|"
+                       r"commemorating|commemorates|marking|honou?ring|dedicated|recalling|remembering|celebrating|"
+                       r"depicting|which|that)\b")
+_HAPPENING = re.compile(r"\b(?:fires?|arson|attacks?|bombings?|shootings?|massacres?|riots?|sieges?|battles?|raids?|"
+                        r"assassinations?|murders?|killings?|executions?|explosions?|crash(?:es)?|collision|derailment|"
+                        r"collapse|disaster|stampede|earthquake|floods?|hijacking|kidnapping|robbery|theft|heist|crime|"
+                        r"incident|accident|protests?|demonstrations?)\s*$")
+
+
+def is_happening(description: str) -> bool:
+    """Whether a description is of an event, not of a place."""
+    return bool(_HAPPENING.search(_LINKS_ON.split((description or "").lower(), maxsplit=1)[0]))
 
 
 def classify_text(text: str) -> dict | None:
@@ -67,7 +82,7 @@ def classify_text(text: str) -> dict | None:
 def classify(description: str) -> dict | None:
     """Sight kind for a Wikidata description such as 'Museum in Paris'; None for anything else."""
     d = (description or "").lower()
-    if _GONE.search(d):
+    if _GONE.search(d) or is_happening(d):
         return None
     for pat, tags in _KINDS:
         if pat.search(d):
@@ -99,7 +114,7 @@ def _tags(page: dict, tags: dict) -> dict:
 @observe.retrieval("wikipedia.nearby_sights")
 def nearby_sights(lat: float, lon: float, radius_m: int, fetch: Callable | None = None) -> list[dict]:
     """OSM-shaped elements for visitable sights near a point; [] on any failure."""
-    key = f"wikipedia:v2:{lat:.2f},{lon:.2f},{radius_m}"   # v2: entries carry coordinates
+    key = f"wikipedia:v3:{lat:.2f},{lon:.2f},{radius_m}"   # v3: articles about events are no longer sights
     cached = cache.get(key)
     if cached is not None:
         return cached

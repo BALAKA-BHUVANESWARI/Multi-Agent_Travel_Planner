@@ -32,7 +32,7 @@ from app.services.geo_service import _one_slip
 
 MAX_FLAGS = 20                       # examples kept for one check
 MAX_SENTENCE = 200
-KINDS = ("amounts", "dates", "day_counts", "places", "features", "weather", "days", "budget",
+KINDS = ("amounts", "dates", "day_counts", "places", "features", "weather", "surroundings", "days", "budget",
          "preferences", "unknown_ids")
 
 _MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10,
@@ -290,8 +290,7 @@ _SAYS_UNSURE = re.compile(
 _CLAUSE_END = re.compile(r"[.!?;](?=\s|$)|\n|,?\s+(?:but|however|although|though|yet)\b", re.I)
 
 
-def says_unsure(text: str, start: int, end: int) -> bool:
-    """Whether the part of the sentence around ``text[start:end]`` only says that the plan does not tell."""
+def _clause(text: str, start: int, end: int) -> str:
     left, right = 0, len(text)
     for m in _CLAUSE_END.finditer(text):
         if m.end() <= start:
@@ -299,7 +298,12 @@ def says_unsure(text: str, start: int, end: int) -> bool:
         elif m.start() >= end:
             right = m.start()
             break
-    return bool(_SAYS_UNSURE.search(text[left:right]))
+    return text[left:right]
+
+
+def says_unsure(text: str, start: int, end: int) -> bool:
+    """Whether the part of the sentence around ``text[start:end]`` only says that the plan does not tell."""
+    return bool(_SAYS_UNSURE.search(_clause(text, start, end)))
 
 
 def check_features(text: str, leaves: list[str]) -> tuple[list, int]:
@@ -312,6 +316,105 @@ def check_features(text: str, leaves: list[str]) -> tuple[list, int]:
             if m.group().lower().rstrip("s") not in in_plan and not says_unsure(text, m.start(), m.end()):
                 flags.append({"kind": "features", "value": m.group(),
                               "sentence": _sentence(text, m.start(), m.end())})
+    return flags, looked
+
+
+# Where something is, how far it is, and whether it is indoors. The plan holds no distances and the chat is given no
+# list of what is indoors, so only the plan's own words can back such a claim: "near Lake Pichola" in a hotel's
+# name, "Indoor downtime" as a plan item.
+_NOT_A_PLACE = (r"(?!(?: (?:the|your|our))? (?:end|start|beginning|budget|limit|total|maximum|full|future|midnight|"
+                r"noon|sunset|sunrise|same)\b| ?(?:₹|rs\b|inr\b|\d))")
+_NEAR = re.compile(rf"\b(?:near|nearest|nearby|close[- ](?:to|by)|next to|adjacent to)\b{_NOT_A_PLACE}", re.I)
+_HEART = re.compile(r"\bin the (?:heart|centre|center) of\b", re.I)
+_DISTANCE = re.compile(
+    r"\b(?:proximity|in the vicinity|walkable|(?:just|only|few) steps (?:away|from)|a stone['’]s throw|"
+    r"within (?:an? )?(?:(?:easy|short) )?walking distance|walking distance (?:of|from|to)|"
+    r"(?:is|are|it['’]s|just) (?:a )?(?:short )?walking distance|short transfers?|"
+    r"short (?:walks?|drives?|rides?|strolls?|hops?) (?:away|from|to|between)|"
+    r"(?:\d+|a few|few)[- ](?:minutes?|mins?)['’]? (?:walk|drive|ride|stroll|away|from)|"
+    r"not (?:too )?far(?! (?:over|under|off|above|below)\b)|"
+    r"far (?:away )?from(?! (?:ideal|certain|perfect|complete|clear|cheap|expensive|tiring|enough)\b))\b", re.I)
+_KILOMETRES = re.compile(r"(?<![\w.,])(\d[\d,]*(?:\.\d+)?)\s?(?:km|kms|kilomet(?:er|re)s?|miles?)\b(?!\s?(?:/|per\b))", re.I)
+_SETTING = re.compile(r"\b(?:beach|sea|water|lake|river)[- ]?(?:side|front|facing)\b", re.I)
+_CENTRAL = re.compile(r"\b(?:centrally|central (?:location|located|area|base|spot|part|position))\b", re.I)
+_INDOOR = re.compile(r"\b(?:indoors?|outdoors?|open[- ]air|under cover|under a roof)\b", re.I)
+# says that the distance is not known: "no distances are listed", "check how far it is"
+_NO_DISTANCE = re.compile(
+    r"\bhow (?:near|close|far)\b|\bno (?:\w+ ){0,2}distances?\b|"
+    r"\b(?:do(?:es)?(?:n['’]t| not)|can(?:not|['’]t)) (?:\w+ )?(?:include|record|have|hold|measure|know) "
+    r"(?:\w+ ){0,3}distances?\b", re.I)
+_SKIPPED = {"the", "a", "an", "your", "our", "its", "their", "this", "that", "to", "of"}
+_ENDS_A_NAME = set("and or but which so on in for with is are was be if as from it you we they when while at by also "
+                   "too than then".split())
+
+
+def _named_after(text: str, end: int) -> list[str]:
+    """The first words of what is said to be near: "near the Old City," -> old, city."""
+    words: list[str] = []
+    for token in re.findall(r"[^\W_]+(?:['’]s)?|[^\w\s-]", text[end:end + 80]):
+        word = token.lower()
+        if not word[0].isalnum() or word in _ENDS_A_NAME:
+            break
+        if word not in _SKIPPED:
+            words.append(word)
+        if len(words) == 2:
+            break
+    return words
+
+
+def _plan_says(pattern: re.Pattern, wanted: list[str], leaves: list[str]) -> bool:
+    """Whether the plan itself puts those words after the same kind of wording."""
+    for leaf in leaves:
+        for m in pattern.finditer(leaf):
+            tail = re.split(r"[().;\n]", leaf[m.end():m.end() + 80])[0].lower()
+            if wanted and set(wanted) <= set(re.findall(r"[^\W_]+(?:['’]s)?", tail)):
+                return True
+    return False
+
+
+def _joined(words: str) -> str:
+    return re.sub(r"[-\s]+", "", words.lower())
+
+
+def check_surroundings(text: str, leaves: list[str]) -> tuple[list, int]:
+    """Claims about how near or far something is, where it sits, or whether it is indoors or outdoors."""
+    everything = "\n".join(leaves).lower()
+    settings = {_joined(m.group()) for m in _SETTING.finditer(everything)}
+    central_stay = any(re.search(r"\b(?:hotel|homestay|hostel|resort|guest ?house)\b.*\bcentral\b", leaf, re.I)
+                       for leaf in leaves)
+    numbers = None
+
+    def indoor_backed(m) -> bool:
+        after = re.match(r"[- ]([A-Za-z]+)", text[m.end():])
+        return bool(after) and re.search(rf"\b{re.escape(m.group().lower())}[- ]{after.group(1).lower()}\b",
+                                         everything) is not None
+
+    def distance_backed(m) -> bool:
+        nonlocal numbers
+        numbers = numbers_in(leaves) if numbers is None else numbers
+        return round(_value(m.group(1), None)) in numbers
+
+    checks = (
+        (_NEAR, lambda m: _plan_says(_NEAR, _named_after(text, m.end()), leaves)),
+        (_HEART, lambda m: _plan_says(_HEART, _named_after(text, m.end()), leaves)),
+        (_DISTANCE, lambda m: m.group().lower() in everything),
+        (_KILOMETRES, distance_backed),
+        (_SETTING, lambda m: _joined(m.group()) in settings),
+        (_CENTRAL, lambda m: central_stay or m.group().lower() in everything),
+        (_INDOOR, indoor_backed),
+    )
+    flags, looked, taken = [], 0, []
+    for pattern, backed in checks:
+        for m in pattern.finditer(text):
+            if any(a < m.end() and m.start() < b for a, b in taken):
+                continue                                         # "walking distance to" is counted once
+            taken.append((m.start(), m.end()))
+            looked += 1
+            if says_unsure(text, m.start(), m.end()) or _NO_DISTANCE.search(_clause(text, m.start(), m.end())) \
+                    or backed(m):
+                continue
+            flags.append({"kind": "surroundings", "value": m.group(),
+                          "sentence": _sentence(text, m.start(), m.end())})
     return flags, looked
 
 
@@ -369,9 +472,10 @@ def _record(job: str, flags: list, looked: dict, shown: bool, text: str | None =
 
 
 def check_text(text: str, plan, *, start_date, days, question: str = "", amounts: set | None = None,
-               weather: list | None = None) -> tuple[list, dict]:
+               weather: list | None = None, surroundings: bool = False) -> tuple[list, dict]:
     """Every check on one AI text against ``plan`` (any nested data). ``weather`` is the plan's daily weather rows;
-    None leaves weather claims unchecked. Returns (flags, kind -> how many looked at)."""
+    None leaves weather claims unchecked. ``surroundings`` adds distance and indoor claims (chat answers).
+    Returns (flags, kind -> how many looked at)."""
     leaves = _leaves(plan)
     found, looked = [], {}
     for kind, (flags, count) in {
@@ -381,6 +485,7 @@ def check_text(text: str, plan, *, start_date, days, question: str = "", amounts
         "places": check_places(text, leaves, question),
         "features": check_features(text, leaves),
         "weather": ([], 0) if weather is None else check_weather(text, leaves, weather, start_date),
+        "surroundings": check_surroundings(text, leaves) if surroundings else ([], 0),
     }.items():
         found += flags
         looked[kind] = count
@@ -397,7 +502,8 @@ def record_text(job: str, text: str, plan: Callable[[], list], *, start_date, da
         return
     try:
         found, looked = check_text(text, plan(), start_date=start_date, days=days, question=question,
-                                   amounts=None if amounts is None else amounts(), weather=weather)
+                                   amounts=None if amounts is None else amounts(), weather=weather,
+                                   surroundings=job == "chat")
         if amounts_rejected and not any(f["kind"] == "amounts" for f in found):
             found.append({"kind": "amounts", "value": "an amount not written as ₹ with a figure from the plan",
                           "sentence": ""})

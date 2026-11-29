@@ -154,3 +154,75 @@ def test_the_budget_names_the_way_of_travel(make, mode, label):
     budget = render_summary(state).split("## Budget (estimated)")[1]
     assert f"\n- {label}: ₹" in budget
     assert mode == "flight" or "Flight" not in budget
+
+
+# ---------------------------------------------------------------- distance and indoor claims (chat answers)
+GOA = ["3-star hotel (Calangute-Baga belt) at ₹4,250 a night", "Baga Beach", "Fontainhas Latin Quarter walk",
+       "Basilica of Bom Jesus and Se Cathedral", "Mandovi river sunset cruise"]
+
+
+def surroundings(text, plan):
+    return fact_checks.check_surroundings(text, plan)[0]
+
+
+@pytest.mark.parametrize("text", [
+    # from real AI answers
+    "The hotel is in the Calangute-Baga belt, which is close to Baga Beach.",
+    "The itinerary schedules Baga Beach on day 1, showing the hotel's proximity to the shore.",
+    "The only clearly indoor activity is the visit to the Basilica of Bom Jesus on day 3.",
+    "Travel time is limited to the flights and short transfers.",
+    "The 3-star hotel in a central area reduces travel time.",
+    "You could explore Anjuna's beachside cafés on Day 3.",
+    # other wordings
+    "It is a 10-minute walk.", "The fort is 12 km from the hotel.", "Baga Beach is nearby.",
+    "It's not far from the beach.", "The hotel is centrally located.", "Your hotel is in the heart of Anjuna.",
+    "The fort is within walking distance of the hotel.", "Most stops are outdoors.", "It is next to the market.",
+    "It is just a short walk from the hotel.",
+    "The plan does not say the price, but the hotel is close to the beach."])
+def test_a_claim_the_plan_cannot_back_is_found(text):
+    assert surroundings(text, GOA)
+
+
+@pytest.mark.parametrize("text", [
+    "The plan does not say whether the hotel is near the beach.", "The plan doesn't say how close it is.",
+    "I can't tell from the plan if it is indoors.", "The plan has no distance information, so check how far it is.",
+    "The plan lists no distances.", "Check whether it is within walking distance of the beach."])
+def test_saying_that_the_plan_does_not_know_is_fine(text):
+    assert not surroundings(text, GOA)
+
+
+@pytest.mark.parametrize("text", [
+    "You may want to confirm that the walking distances and beach crowds suit your parents.",
+    "The plan includes short flights, short walks and a river cruise.", "The total is close to your budget.",
+    "That is close to ₹60,000.", "It is nearly ₹5,000.", "The cruise is close to sunset.",
+    "Check in near the end of the day.", "This is far from ideal for a quiet trip.", "You are not far over budget.",
+    "Winds reach 20 km/h."])
+def test_other_uses_of_the_words_are_not_claims(text):
+    assert not surroundings(text, GOA)
+
+
+@pytest.mark.parametrize("plan, text, backed", [
+    ("3-star hotel (near Lake Pichola). ₹4,500 a night per room", "Your hotel is near Lake Pichola.", True),
+    ("3-star hotel (near Lake Pichola). ₹4,500 a night per room", "The hotel is close to Lake Pichola.", True),
+    ("3-star hotel (near Lake Pichola). ₹4,500 a night per room", "The City Palace is near your hotel.", False),
+    ("3-star hotel (near Lake Pichola). ₹4,500 a night per room", "The hotel is near the Monsoon Palace.", False),
+    ("3-star hotel (near MI Road / Old City)", "The hotel is near the Old City.", True),
+    ("3-star hotel (near MI Road / Old City)", "The hotel is near Amber Fort.", False),
+    ("Hostel private room (central Paris)", "Your hostel is centrally located.", True),
+    ("Indoor downtime: cafe, spa or local museum", "Day 2 has indoor downtime.", True),
+    ("Indoor downtime: cafe, spa or local museum", "The Basilica is indoors.", False),
+    ("outdoor places such as Baga Beach were replaced with indoor plans", "Rain moved you to indoor plans.", True),
+    ("1890", "The drive is about 1,890 km.", True),
+    ("1890", "The drive is about 600 km.", False)])
+def test_only_what_the_plan_itself_says_backs_a_claim(plan, text, backed):
+    assert bool(surroundings(text, [plan])) is not backed
+
+
+def test_the_claims_are_looked_for_only_where_asked():
+    claim = "The hotel is close to the beach."
+    assert held(claim) == []                                            # a summary is checked as before
+    assert ai_guard.unsupported(claim, PLAN, start_date="2026-12-15", days=3, surroundings=True) == ["surroundings"]
+    found = fact_checks.check_text(claim, PLAN, start_date="2026-12-15", days=3, surroundings=True)[0]
+    assert [f["kind"] for f in found] == ["surroundings"]
+    assert fact_checks.check_text(claim, PLAN, start_date="2026-12-15", days=3)[0] == []
+

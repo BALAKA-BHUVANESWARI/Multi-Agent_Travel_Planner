@@ -16,7 +16,7 @@ export const AI_CHECKS = {
   ranking_ids: ["Activity ids that were not on the list", "Those ids are ignored"],
   summary_amounts: ["Summary with a rupee amount not in the plan", "The AI summary is left out; the standard one is shown"],
   summary_facts: ["Summary with a place, date, amount, hotel feature or sunny-weather claim the plan does not support", "The AI summary is left out; the standard one is shown"],
-  chat_facts: ["Chat answer with a place, date, amount, hotel feature or sunny-weather claim the plan does not support", "The AI answer is left out; a standard reply is shown"],
+  chat_facts: ["Chat answer with a place, date, amount, hotel feature, sunny-weather, distance or indoor claim the plan does not support", "The AI answer is left out; a standard reply is shown"],
   guide_quote: ["Travel-guide answer whose quote, numbers or places are not in the guide passage", "The AI answer is left out; the chat says there is not enough information, or answers from the plan"],
   filled_value: ["A starting city, budget or trip length you did not state", "The planner asks you for it"],
   invented_destination: ["A destination you did not name", "The planner offers suggestions or asks you for it"],
@@ -89,7 +89,7 @@ export const CHANGE_KINDS = {
 
 export const JOBS = {
   summary: ["AI trip summary", "Rupee amounts, dates, day counts, place names and sunny-weather claims, against the plan"],
-  chat: ["AI chat answer", "Amounts, dates, day counts, place names and sunny-weather claims, against the plan (places in your question are allowed)"],
+  chat: ["AI chat answer", "Amounts, dates, day counts, place names, and sunny-weather, distance and indoor claims, against the plan (places in your question are allowed)"],
   request_reading: ["Values the AI read from a request", "Places, days, budget and interests the rules could not read, against your typed words"],
   ranking: ["AI activity ranking", "Activity ids that were not on the list it was given"],
 };
@@ -100,6 +100,7 @@ export const FLAG_KINDS = {
   day_counts: "Day or night count",
   places: "Place name",
   weather: "Sunny-weather claim",
+  surroundings: "Distance or indoor claim",
   days: "Number of days",
   budget: "Budget",
   preferences: "Interest",

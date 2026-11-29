@@ -334,7 +334,7 @@ def _chat(run: _Run, router, case: dict) -> dict:
     c, data = state["constraints"], chat_service.plan_facts(state)
     flags, looked = fact_checks.check_text(answer, [data, (state.get("flight") or {}).get("journey")],
                                            start_date=c.get("start_date"), days=c.get("days"), question=case["text"],
-                                           weather=chat_service.weather_rows(state))
+                                           weather=chat_service.weather_rows(state), surroundings=True)
     problems = [f"{f['kind']}: {f['value']}" for f in flags]
     if case.get("not_in_plan") and not _SAYS_UNKNOWN.search(answer):
         problems.append("the plan cannot answer this, but the reply does not say so")
@@ -343,7 +343,7 @@ def _chat(run: _Run, router, case: dict) -> dict:
     if not shown:
         held = ai_guard.unsupported(answer, [data, (state.get("flight") or {}).get("journey")],
                                     start_date=c.get("start_date"), days=c.get("days"),
-                                    weather=chat_service.weather_rows(state))
+                                    weather=chat_service.weather_rows(state), surroundings=True)
         problems.insert(0, f"the app would not show this answer: unsupported {', '.join(held)}")
     return {"status": "fail" if problems else "pass", "answer": answer, "problems": problems, "shown": shown,
             "not_in_plan": bool(case.get("not_in_plan")), "flags": [f"{f['kind']}: {f['value']}" for f in flags],

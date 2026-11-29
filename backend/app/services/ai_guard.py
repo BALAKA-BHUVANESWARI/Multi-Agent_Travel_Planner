@@ -2,8 +2,9 @@
 the traveller sees, and it works with recording switched off.
 
 * An AI summary or chat answer is not shown when it states money, a date, a place name or a hotel or place feature
-  that the plan does not hold, or promises sun or dry weather that the plan's rain chances do not back. If the check
-  itself breaks, the text is not shown either.
+  that the plan does not hold, or promises sun or dry weather that the plan's rain chances do not back. A chat answer
+  is also not shown when it says how near or far something is, or that it is indoors or outdoors, and the plan's own
+  words do not. If the check itself breaks, the text is not shown either.
 * A starting city, destination, budget or trip length read by an AI is used only when the traveller's own words
   state it.
 
@@ -24,10 +25,10 @@ _NOT_PLANNED = re.compile(r"\b(?:plan|itinerary|trip) (?:does(?:n['’]t| not)) 
 
 
 def unsupported(text: str, plan: list, *, start_date, days, amounts: set | None = None,
-                weather: list | None = None) -> list[str]:
+                weather: list | None = None, surroundings: bool = False) -> list[str]:
     """The kinds of unsupported detail in ``text`` (empty: it may be shown). ``plan`` is any nested data;
     ``amounts``, when given, are the only rupee figures allowed; ``weather`` is the plan's daily weather rows
-    (None leaves weather claims unchecked)."""
+    (None leaves weather claims unchecked); ``surroundings`` also looks for distance and indoor claims."""
     try:
         leaves = facts._leaves(plan)
         found = set()
@@ -47,6 +48,8 @@ def unsupported(text: str, plan: list, *, start_date, days, amounts: set | None 
             found.add("features")
         if weather is not None and facts.check_weather(text, leaves, weather, start_date)[0]:
             found.add("weather")
+        if surroundings and facts.check_surroundings(text, leaves)[0]:
+            found.add("surroundings")
         return sorted(found)
     except Exception:                                        # noqa: BLE001 - when in doubt, do not show it
         return ["check_failed"]

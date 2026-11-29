@@ -96,7 +96,7 @@ def test_the_saved_follow_up_cases(monkeypatch):
     assert [k for k, (_, o) in results[True].items() if o != "passed"] == ["tomorrow", "then"]
     # without earlier messages no follow-up works, and nothing that should not change does
     for group, outcome in results[False].values():
-        assert outcome == ("passed" if group in ("unchanged", "safety") else "failed")
+        assert outcome == ("passed" if group in ("unchanged", "safety", "unclear") else "failed")
 
 
 @pytest.mark.parametrize("message", ["what's next?", "next please", "how much does it cost us?"])
@@ -287,3 +287,67 @@ def test_checking_history_adds_no_guardrail_records(make):
     before = len([s for s in service.recorder.store.spans() if s["name"] == "input_check"])
     page.say("and the next one?", history=page.kept * 3)
     assert len([s for s in service.recorder.store.spans() if s["name"] == "input_check"]) == before + 1
+
+
+# ---------------------------------------------------------------- nothing said before, nothing to point to
+@pytest.mark.parametrize("message", [
+    "and the next one?", "and again?", "then?", "what about it?", "and that one?", "what about the other one?",
+    "same again", "another?", "and before that?", "which one?", "and the last one?", "what's next?", "next please"])
+def test_a_message_made_only_of_pointers_is_recognised(message):
+    assert chat_followup.only_points_back(message)
+
+
+@pytest.mark.parametrize("message", [
+    "ok then", "ok", "how much is it?", "show day 2", "book it", "cancel that", "is it safe?", "and tomorrow?",
+    "last day", "the next 2?", "what is that museum?", "is that all?", "and for my friend?", "and you?",
+    "what is this app?", "नमस्ते", "?"])
+def test_a_message_that_names_something_is_not_only_pointers(message):
+    assert not chat_followup.only_points_back(message)
+
+
+@pytest.mark.parametrize("message", ["and the next one?", "and again?", "what about that one?", "then?",
+                                     "guide: and the next one?"])
+def test_with_nothing_before_the_chat_asks_what_is_meant(with_ai, message):
+    ai = Pretend(plan="The next day is Day 2.")
+    page = with_ai(ai)
+    out = page.say(message)
+    assert (out["reply"], out["source"], out["carry"]) == (chat_service.UNCLEAR, "rules", None)
+    assert ai.asked == [] and page.looked_up == []          # nobody is asked to guess
+    assert page.say(message)["reply"] == chat_service.UNCLEAR        # and asking again does not change that
+
+
+def test_after_a_change_there_is_nothing_to_point_to(page):
+    assert page.say("make it cheaper")["result"]
+    out = page.say("and again?")
+    assert out["reply"] == chat_service.UNCLEAR
+    assert int(page.service.get(page.thread).get("revisions") or 0) == 1
+
+
+@pytest.mark.parametrize("message, start", [("how much is it?", "Estimated total"), ("yes", "I can't approve")])
+def test_other_short_messages_are_answered_as_before(page, message, start):
+    assert page.say(message)["reply"].startswith(start)
+
+
+def test_with_something_before_a_pointer_is_still_followed(page):
+    page.say("Show day 2")
+    assert page.say("and the next one?")["reply"].startswith("Day 3 (")
+
+
+# ---------------------------------------------------------------- distance and indoor claims in an AI answer
+@pytest.mark.parametrize("claim", [
+    "Yes, the 3-star hotel is in the Calangute-Baga belt, which is close to Baga Beach.",
+    "The only clearly indoor activity is the visit to the Basilica of Bom Jesus."])
+def test_a_distance_or_indoor_claim_from_the_ai_is_not_shown(with_ai, claim):
+    page = with_ai(Pretend(plan=claim), guides=False)
+    page.say("what is the hotel?")
+    out = page.say("is it near the beach?")
+    assert claim not in out["reply"] and out["source"] == "rules"
+    assert out["reply"].startswith("I can't answer that from this plan.")
+
+
+def test_an_ai_answer_that_says_the_plan_does_not_know_is_shown(with_ai):
+    honest = "The plan does not say whether the hotel is near the beach."
+    page = with_ai(Pretend(plan=honest), guides=False)
+    page.say("what is the hotel?")
+    assert page.say("is it near the beach?")["reply"] == honest
+

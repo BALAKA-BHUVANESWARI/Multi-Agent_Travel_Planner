@@ -389,7 +389,8 @@ def ai_answer(state: dict, text: str, llm, earlier: list | None = None) -> str |
         return None
     c = state.get("constraints") or {}
     held = ai_guard.unsupported(answer, [plan_facts(state), (state.get("flight") or {}).get("journey")],
-                                start_date=c.get("start_date"), days=c.get("days"), weather=weather_rows(state))
+                                start_date=c.get("start_date"), days=c.get("days"), weather=weather_rows(state),
+                                surroundings=True)
     observe.event("guardrail", "chat_facts", "rejected" if held else "ok", kinds=held)
     fact_checks.record_text("chat", answer, lambda: [plan_facts(state), (state.get("flight") or {}).get("journey")],
                             start_date=c.get("start_date"), days=c.get("days"), shown=not held, question=text,
@@ -398,6 +399,11 @@ def ai_answer(state: dict, text: str, llm, earlier: list | None = None) -> str |
 
 
 # ------------------------------------------------------------------ the conversation
+# for "and the next one?" or "and again?" with nothing said before: no guide or AI is asked to guess
+UNCLEAR = ("I'm not sure what you mean. Name the day, place or part of the plan, for example “show day 2” or "
+           "“what's the hotel?”.")
+
+
 def reply(text: str, source: str = "rules", result: dict | None = None, suggestions: list | None = None,
           actions: list | None = None, guide: dict | None = None) -> dict:
     # "carry" is filled only for replies to questions about a plan; see chat_followup
@@ -520,6 +526,8 @@ def respond(message: str, state: dict | None, *, plan, revise, ask_ai, ask_guide
                          suggestions=NO_PLAN_SUGGESTIONS)
         if not ask_guide:
             return reply("Travel-guide answers are switched off (offline mode).", suggestions=_plan_suggestions(shown))
+        if not history and chat_followup.only_points_back(text):
+            return reply(UNCLEAR, suggestions=_plan_suggestions(shown))
         last = (history[-1]["topic"] or {}).get("kind") if history else None
         needs_earlier = bool(history) and chat_followup.points_back(text) \
             and (last == "guide" or chat_followup.stands_for_something(text))
@@ -595,6 +603,8 @@ def _follow_up(text: str, shown: dict, history: list) -> dict | None:
 def _answer_question(text: str, shown: dict, history: list, ask_ai, ask_guide) -> dict:
     """A question about the plan on screen or its destination: the plan's own figures, the travel guide, then an AI
     that sees only the plan."""
+    if not history and chat_followup.only_points_back(text):
+        return reply(UNCLEAR, suggestions=_plan_suggestions(shown))
     if history:
         found = _follow_up(text, shown, history)
         if found:

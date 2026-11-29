@@ -30,7 +30,7 @@ TODAY = date(2026, 11, 24)
 MAX_CALLS = 60
 PAUSE = 8.0
 SENT = 3                     # exchanges the page sends back
-GROUPS = ("follow_up", "later_wording", "unchanged", "safety")
+GROUPS = ("follow_up", "later_wording", "unchanged", "safety", "unclear")
 
 
 def load_cases() -> dict:

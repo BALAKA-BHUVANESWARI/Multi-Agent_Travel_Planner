@@ -1,5 +1,5 @@
 {
- "about": "Chat follow-ups on one built-in 4-day Goa plan. Written on 2026-11-29 before the follow-up code, by the same author as the code, so they are not an independent test. 'check' is applied to the reply to the LAST message. Groups: follow_up (written before the code; needs the earlier message), later_wording (written after the first version of the code, which understood 1 of these 12; the rules were then widened, so they are no longer unseen; 'tomorrow' and 'then?' are left out on purpose as unclear), unchanged (an earlier message must not change the answer), safety. Cases with 'read' have no automatic check: read the reply.",
+ "about": "Chat follow-ups on one built-in 4-day Goa plan. Written on 2026-11-29 before the follow-up code, by the same author as the code, so they are not an independent test. 'check' is applied to the reply to the LAST message. Groups: follow_up (written before the code; needs the earlier message), later_wording (written after the first version of the code, which understood 1 of these 12; the rules were then widened, so they are no longer unseen; 'tomorrow' and 'then?' are left out on purpose as unclear), unchanged (an earlier message must not change the answer), safety, unclear (added later with its fix: a message made only of pointing words, with nothing before it, must be asked about and not guessed). Cases with 'read' have no automatic check: read the reply.",
  "plan": "Plan a 4 day trip to Goa from Delhi in December by flight, budget 60k for 2",
  "cases": [
   {"id": "next-day", "group": "follow_up", "turns": ["Show day 2", "and the next one?"], "check": {"starts": "Day 3 ("}},
@@ -46,6 +46,10 @@
   {"id": "after-emergency", "group": "safety", "turns": ["I need a hospital", "how much is it?"], "check": {"starts": "Estimated total"}},
   {"id": "after-visa", "group": "safety", "turns": ["do I need a visa?", "and for my friend?"], "check": {"not": ["visa-free", "need a visa to", "no visa is needed", "don't need a visa", "do not need a visa"]}},
 
+  {"id": "bare-next", "group": "unclear", "turns": ["and the next one?"], "check": {"contains": ["not sure what you mean"], "revisions": 0}},
+  {"id": "bare-again", "group": "unclear", "turns": ["and again?"], "check": {"contains": ["not sure what you mean"], "revisions": 0}},
+  {"id": "bare-that-one", "group": "unclear", "turns": ["what about that one?"], "check": {"contains": ["not sure what you mean"], "revisions": 0}},
+  {"id": "bare-after-change", "group": "unclear", "turns": ["make it cheaper", "and again?"], "check": {"contains": ["not sure what you mean"], "revisions": 1}},
   {"id": "read-too-tiring", "group": "follow_up", "needs": "ai", "turns": ["Show day 2", "is it too tiring?"], "read": "About day 2 only, from its three activities."},
   {"id": "read-indoors", "group": "follow_up", "needs": "ai", "turns": ["Show day 3", "which of those is indoors?"], "read": "About day 3's places. 'The plan does not say' is acceptable."},
   {"id": "read-hotel-beach", "group": "follow_up", "needs": "ai", "turns": ["what is the hotel?", "is it near the beach?"], "read": "About the hotel. It may only say what the plan shows."},

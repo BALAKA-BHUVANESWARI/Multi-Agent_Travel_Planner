@@ -214,6 +214,9 @@ above.)
 * **Without AI:** rules handle moving between days ("next one", "go back one", "the third day", "will it rain that
   day?") and a bare price question after the hotel or the travel ("how much is it?"). Only the wordings the rules
   know work. "And tomorrow?" and "then?" are left unanswered because they are unclear.
+* **Nothing to point to:** a message that only points back ("and again?", "and the next one?", "what about that one?")
+  with no earlier message to point to gets "I'm not sure what you mean" and a request to name the day, place or part
+  of the plan. No AI model and no travel guide is asked, so neither can guess.
 * **With AI:** when no rule can answer and the new message seems to point back ("it", "those", "what about ..."), the
   earlier messages are given to the AI model with the plan. It can still misunderstand them.
 * **Travel guide:** after an answer from the guide, your earlier question is looked up together with the new one
@@ -236,11 +239,12 @@ above.)
   runs them without earlier messages. The same author wrote the cases and the code, so this is not an independent
   test. With AI off:
 
-  | Cases | Without earlier messages (same as before this feature) | With them |
+  | Cases | Without earlier messages | With them |
   | --- | --- | --- |
   | 15 follow-ups, written before the code | 0 | 15 |
   | 12 other wordings, written after the first version | 0 | 10 |
   | 13 checks that earlier messages change or book nothing, and do not change other answers | 13 | 13 |
+  | 4 messages with nothing to point to, added later: the chat asks what is meant | 4 | 4 |
 
   The first version of the code understood only **1 of those 12** other wordings. The rules were then widened, so the
   10 is not a measure of wordings the code has never seen. Expect real people to phrase things in ways the rules do
@@ -263,6 +267,13 @@ above.)
   nothing before it got a guess (day 2). Neither had an earlier message to use, so both took the same route as before
   this feature. A comparison run without earlier messages does not count for the AI: it gave no reply to 40 of 56
   requests, and the cause was not recorded.
+* **Changed after that run** (2026-11-29): the two bare messages now get "I'm not sure what you mean", and chat
+  answers are checked for distance and indoor claims ([what is held back](#made-up-fact-checks)). The new check was
+  then run over 40 different AI chat answers saved from that run and earlier test runs. The earlier checks held none
+  of them. The new one holds 5: "near the beach", the "indoors" answer, the "too tiring" answer (only for its "short
+  transfers": it still cannot tell that the lunch breaks were invented), one that called the hotel central, and one
+  mostly right answer that said "beachside". This is not an independent test, because the rule was written after
+  those answers had been read. It has not been run with a live AI.
 
 ## Answers from travel guides
 
@@ -320,7 +331,7 @@ replaced. The warning is worked out again every time the day plan is rebuilt.
 | Weather | **Open-Meteo** (no key, non-commercial, attribution shown). Forecast when the whole trip is within 16 days, otherwise historical climate from the same dates in the last 3 years. Offline: monthly averages | source shown per plan |
 | Any place you name | Resolved in this order: 5 curated destinations + 14 origin cities -> built-in list of ~190 popular places -> **Open-Meteo geocoding** (free, no key, GeoNames data). A name nobody knows is never guessed: the planner asks again. Regions and countries ("Kerala", "Japan") ask for a specific city or town | source shown in the log |
 | Places (curated) | Goa, Jaipur, Manali, Kochi, Udaipur: hand-written list with **estimated** entry prices | "estimated" |
-| Places (any other destination) | Four free sources asked at the same time and merged by name: **Wikivoyage** "See"/"Do" listings (best for small towns), **OpenStreetMap** (Overpass; wikidata/heritage/tourism tags), **Wikipedia** nearby articles (kind taken from the Wikidata description; stubs ignored) and the Wikivoyage page text for tips. A notability score ranks them and a per-kind cap keeps the list varied. Sights 7 km or more from the town centre (by a distance in the Wikivoyage listing, its coordinates, or a Wikipedia position looked up by name) are marked **day trips** and always rank after nearby sights. None of them has prices, so entry fees are **estimated** from the kind of place and the country's price level. Each lookup is cached on disk for 30 days (`.runtime/place_cache/`), and the shared Overpass server gets a short time budget with mirror fallback because it is often at capacity. If every source fails the plan uses clearly generic suggestions (walking tour, market, dinner) and says so in a warning | "estimated" + warning |
+| Places (any other destination) | Four free sources asked at the same time and merged by name: **Wikivoyage** "See"/"Do" listings (best for small towns), **OpenStreetMap** (Overpass; wikidata/heritage/tourism tags), **Wikipedia** nearby articles (kind taken from the Wikidata description; stubs, and articles about events such as a fire or a collapse, are ignored) and the Wikivoyage page text for tips. A notability score ranks them and a per-kind cap keeps the list varied. Sights 7 km or more from the town centre (by a distance in the Wikivoyage listing, its coordinates, or a Wikipedia position looked up by name) are marked **day trips** and always rank after nearby sights. None of them has prices, so entry fees are **estimated** from the kind of place and the country's price level. Each lookup is cached on disk for 30 days (`.runtime/place_cache/`), and the shared Overpass server gets a short time budget with mirror fallback because it is often at capacity. If every source fails the plan uses clearly generic suggestions (walking tour, market, dinner) and says so in a warning | "estimated" + warning |
 | Restaurants | **Wikivoyage** "Eat" listings (best for small towns) + **OpenStreetMap** restaurants (diet and cuisine tags). Ranked by prominence, not stars. No prices, so meals are covered by the food allowance | "estimated" + note |
 | Tips / knowledge | Wikivoyage text -> local TF-IDF vector store (CC BY-SA, attributed) | attributed |
 | Nearby ideas | OpenStreetMap via Overpass (ODbL). **No prices exist, so these never enter the itinerary or budget** | "no prices" |
@@ -502,6 +513,10 @@ or without recording:
   trip), or when the plan has no weather figures. You then
   get the standard summary or a standard chat reply. If a check breaks, the AI text is left out too. A sentence that
   only says the plan does not tell ("the plan does not say whether there is a pool") is allowed.
+- An AI **chat answer** is also left out when it says how near or far something is ("near the beach", "close to",
+  "short transfers", "walking distance", "centrally located"), or what is indoors or outdoors, and the plan's own
+  words do not say so. The plan holds no distances to the sea or between your hotel and the sights. This rule knows
+  only certain wordings, does not cover the trip summary, and can hold back a good answer for one such word.
 - **What the AI is told:** the summary writer gets the way of travelling and which days are the arrival and departure
   days. It gets no daily weather fields and is told not to mention weather, because the standard summary under it
   lists each day's weather. The chat AI also gets the pace and each day's number of activities.
@@ -517,7 +532,7 @@ activity ranking (unknown ids are dropped, as before).
 
 | AI output | What is compared |
 | --- | --- |
-| Trip summary and chat answers | rupee amounts, dates, day and night counts, place names, hotel or place features and sunny or dry-weather claims, against the plan. For the records only, places named in the chat question are allowed |
+| Trip summary and chat answers | rupee amounts, dates, day and night counts, place names, hotel or place features and sunny or dry-weather claims, against the plan; in chat answers also distance and indoor or outdoor claims. For the records only, places named in the chat question are allowed |
 | Values read from a request | places, days, budget and interests that the rules could not read, against the typed words. A one-letter spelling correction is counted, not flagged |
 | Activity ranking | ids that were not on the list the model was given |
 

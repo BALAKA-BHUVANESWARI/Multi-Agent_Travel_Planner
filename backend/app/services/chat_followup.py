@@ -86,6 +86,27 @@ def stands_for_something(text: str) -> bool:
     return bool(_STANDS_FOR.search(_EMPTY_IT.sub(" ", text)))
 
 
+# words that can stand around a pointer without naming anything: "and what about the next one then?"
+_SMALL_WORDS = frozenset(
+    "and or also so ok okay well now please what whats how which about the a an is are was does do did of for to too "
+    "with me us you show tell give see there here".split())
+_POINTERS = frozenset(
+    "next previous prior following other others another again it its that thats those these this them they one ones "
+    "same after before instead else last first second third fourth fifth".split())
+
+
+def only_points_back(text: str) -> bool:
+    """A message made only of pointing words ("and the next one?", "and again?", "then?"). With no earlier message to
+    go on, there is nothing it can mean."""
+    if re.search(r"\d", text):
+        return False
+    words = re.findall(r"[^\W\d_]+", text.lower().replace("'", "").replace("’", ""))
+    if not words or any(w not in _SMALL_WORDS and w not in _POINTERS and w != "then" for w in words):
+        return False
+    # "then?" asks what comes next; "ok then" asks nothing
+    return any(w in _POINTERS for w in words) or ("then" in words and text.rstrip().endswith("?"))
+
+
 def anchor(history: list[dict], text: str) -> str | None:
     """The earlier message a follow-up hangs on: the latest one that does not point back itself."""
     said = [h["you"] for h in history if h["you"].lower() != text.lower()]

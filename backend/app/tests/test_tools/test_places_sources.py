@@ -140,6 +140,33 @@ def test_wikipedia_non_sights_are_dropped(desc):
     assert wikipedia.classify(desc) is None
 
 
+@pytest.mark.parametrize("desc", [
+    "2019 church fire in Paris, France",                  # real: its photo of the blaze became a Paris sight card
+    "Footbridge collapse in Mumbai, India",               # real: "footbridge" made it a sight
+    "Terrorist attack in a museum in Brussels", "1993 temple bombing", "Mosque shootings in Christchurch",
+    "1911 theft from an art museum", "1429 battle at a city gate", "1870–1871 siege of a fortress",
+])
+def test_an_article_about_an_event_is_not_a_sight(desc):
+    assert wikipedia.is_happening(desc) and wikipedia.classify(desc) is None
+
+
+@pytest.mark.parametrize("desc,kind", [
+    ("Memorial in London to the Crimean War", "monument"),                     # real, kept
+    ("Memorial in London to the Siege of Cádiz", "monument"),                  # real, kept
+    ("Memorial to the massacre", "monument"),
+    ("Monument commemorating the battle", "monument"),
+    ("Museum about the siege", "museum"),
+    ("Fort that withstood a siege", "fort"),
+    ("Temple damaged by the earthquake", "temple"),
+    ("Church rebuilt after the fire", "temple"),
+    ("Zoroastrian fire temple in Mumbai, India", "temple"),
+    ("17th-century Protestant church in Amsterdam, The Netherlands", "temple"),
+])
+def test_a_place_that_mentions_an_event_is_still_a_sight(desc, kind):
+    tags = wikipedia.classify(desc)
+    assert not wikipedia.is_happening(desc) and tags and list(tags.values()) == [kind]
+
+
 def _page(i, title, desc, length=5000, qid=None):
     p = {"pageid": i, "title": title, "description": desc, "length": length}
     if qid:
@@ -162,6 +189,15 @@ def test_nearby_sights_returns_osm_shaped_elements_and_caches_them():
     assert els[0]["tags"]["x_notable"] > els[1]["tags"]["x_notable"]             # a longer article is more notable
     again = wikipedia.nearby_sights(30.9, 76.96, 14000, fetch=lambda *a, **k: pytest.fail("cached"))
     assert again == els and n["calls"] == 1
+
+
+def test_a_list_saved_before_events_were_dropped_is_not_reused():
+    old = [{"type": "wp", "id": 1, "tags": {"name": "Notre-Dame fire", "historic": "temple"}}]
+    cache.put("wikipedia:v2:48.86,2.35,6000", old)
+    pages = {"query": {"pages": [_page(1, "Notre-Dame fire", "2019 church fire in Paris, France", 90000),
+                                 _page(2, "Notre-Dame de Paris", "Cathedral in Paris, France", 90000)]}}
+    els = wikipedia.nearby_sights(48.86, 2.35, 6000, fetch=lambda *a, **k: pages)
+    assert [e["tags"]["name"] for e in els] == ["Notre-Dame de Paris"]
 
 
 def test_stub_articles_are_ignored():
