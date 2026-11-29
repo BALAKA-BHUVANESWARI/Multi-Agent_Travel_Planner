@@ -1,5 +1,6 @@
 // The chat button and window. The chat plans, changes and answers; approving, booking and cancelling are only the
-// buttons on the page. Messages are kept on this screen only and are gone after a reload.
+// buttons on the page. Messages are kept on this screen only and are gone after a reload. So that a follow-up such as
+// "and the next one?" makes sense, the last few go back to the server with the next message; it does not save them.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../services/api.js";
 import ChatPanel from "./ChatPanel.jsx";
@@ -11,6 +12,19 @@ const WELCOME = {
   suggestions: [],
   actions: [],
 };
+
+// What the server marked as safe to send back, from the latest replies in a row about this plan. A reply about anything
+// else (a change, an emergency, a booking) ends the run. A message that could not be sent is passed over.
+function recentTurns(messages, threadId) {
+  const turns = [];
+  for (let i = messages.length - 1; i >= 0 && turns.length < 3; i -= 1) {
+    const { from, failed, carry } = messages[i];
+    if (from !== "bot" || failed) continue;
+    if (!carry || carry.thread_id !== threadId) break;
+    turns.unshift(carry);
+  }
+  return turns;
+}
 
 export default function ChatWidget({ result, busy, voice, readMembers, onResult, onClear, onShowPlan, onEmergency }) {
   const [open, setOpen] = useState(false);
@@ -35,17 +49,19 @@ export default function ChatWidget({ result, busy, voice, readMembers, onResult,
     setSending(true);
     try {
       const members = readMembers();
+      const history = result?.thread_id ? recentTurns(messages, result.thread_id) : [];
       const data = await api("/chat", {
         message,
         ...(result?.thread_id && { thread_id: result.thread_id }),
         ...(members.length && { group: members }),
+        ...(history.length && { history }),
       });
       if (!mounted.current) return; // signed out meanwhile: the answer belongs to the earlier traveller
       // `about` is the plan on screen that the quick replies belong to
       const about = data.result || (data.actions.includes("clear") ? null : result);
       add({ from: "bot", text: data.reply, ai: data.source === "ai", aiGuide: data.source === "guide",
         guide: data.guide, suggestions: data.suggestions,
-        actions: data.actions, about });
+        actions: data.actions, carry: data.carry, about });
       if (data.result) onResult(data.result);
       if (data.actions.includes("clear")) onClear();
     } catch (e) {

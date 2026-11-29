@@ -58,6 +58,40 @@ Credits for the screenshots: the photos come from Wikipedia and Wikimedia Common
 [Wikivoyage's Goa guide](https://en.wikivoyage.org/wiki/Goa), CC BY-SA 4.0.
 [Weather data by Open-Meteo.com](https://open-meteo.com/).
 
+## Measured results
+
+Measured on 2026-11-29 on the author's computer or with the author's free AI key. These are small tests: read them as
+a sign of how the app behaves, not as guarantees.
+
+**Waiting time.** 6 trips with real outside data, an empty cache and live prices off, before and after shortening the
+waits for a slow free map service:
+
+| | Before | After the first change | After the second change |
+|---|---|---|---|
+| Median wait for a plan | 26.1 s | 8.8 s | 8.5 s |
+| Longest wait | 26.9 s | 43.6 s | 10.1 s |
+
+All 18 plans were made, and each trip had the same number of restaurants and sights in all three runs. The cause of
+the 43.6 s wait is not known. The map service itself is no more reliable; the planner just waits less for it.
+
+**Finding the answer in travel guides.** 50 questions with a known answer, from 10 saved guides. How often the right
+passage was in the first three results:
+
+| Search | Found |
+|---|---|
+| The planner's earlier text cut and ranking | 12 of 50 |
+| Word matching (BM25), **the default** | 40 of 50 |
+| Search by meaning (optional local model) | 48 of 50 |
+
+One author wrote the questions after reading the guides, which can favour search by meaning.
+
+**Answers written from the guides.** 65 questions with search by meaning: 50 the guide can answer and 15 it cannot.
+It refused all 15. It answered 43 of the 50: 40 matched the guide's passage, 2 overstated it or left out a limit, and
+1 was **seriously wrong**, about where photographs are acceptable. The automatic checks let that one through, so the
+chat shows the whole guide passage under every answer. One reader, an AI assistant, compared the answers with the
+passages; no second person has checked them. Answers with the default word search have not been measured. See
+[the test notes](backend/evals/retrieval/README.md).
+
 ## What you can do with it
 
 | Feature | Summary |
@@ -68,9 +102,11 @@ Credits for the screenshots: the photos come from Wikipedia and Wikimedia Common
 | Photos in the day plan | Thumbnails under each sight, a full-screen gallery with up to 24 photos, labelled example photos for flexible suggestions such as dinner, and links to Google Images and Maps |
 | Choose how to travel | Flight, train, bus, car or bike, with price, time and estimated emissions side by side |
 | Chatbot with voice input | Plan, change and ask about a trip by typing or speaking. You check the text before it is sent, and only the buttons can book or cancel |
+| Chat follow-up memory | “and the next one?”, or “how much is it?” after the hotel, is understood from your last few messages, which are used for that reply only. It helps the chat only: the planning agents do not learn from it. AI answers to follow-ups can be wrong ([test results](docs/features.md#follow-up-questions-in-the-chat)) |
 | Answers from travel guides | Ask about the destination in the chat: a short AI answer with the guide’s own passage and a source link, or "not enough information" |
 | Change the plan by chatting | "make it cheaper", "add 1 person", "go by train", "more food" |
 | Get suggestions | Leave the destination out and compare places that fit your budget |
+| Accounts and saved preferences (optional) | Signed-in travellers keep their trips. Home city, interests, usual way to travel and pace are remembered, learned from approved bookings, and can be edited or erased. The budget is never remembered |
 | Plan for a group | Everyone's likes and dislikes, with a fairness report |
 | Trip toolkit | Packing list and local customs, emergency numbers and nearby help, document reminders, emissions, expense tracking |
 | Live prices (optional) | Google Flights and Google Hotels prices through a free Tavily key |
@@ -212,6 +248,7 @@ All routes start with `/api/v1`. FastAPI serves interactive documentation at `/d
 cd backend
 python -m pytest              # offline and repeatable: tests never call outside services or use your keys
 python evals/run_evals.py     # compares the agent graph with a single-agent baseline; checks dates, phrasings and chat
+python evals/run_followup_eval.py     # chat follow-ups such as "and the next one?"; --no-history to compare
 python evals/run_live_evals.py --list     # optional live AI tests with your keys (at most 100 calls a run)
 python evals/run_voice_test.py --list     # optional voice test
 ```

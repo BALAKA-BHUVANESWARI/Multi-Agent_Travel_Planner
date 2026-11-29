@@ -17,7 +17,7 @@ from app.integrations.wikivoyage import ATTRIBUTION as WIKI
 from app.observability import recorder as observe
 from app.observability.privacy import code as short_code
 from app.observability.summary import plan_summary, run_status
-from app.services import chat_service, guide_chat, speech_service
+from app.services import chat_followup, chat_service, guide_chat, speech_service
 from app.services.account_service import AccountError, Accounts
 from app.services.group_service import clean_group
 from app.services.plan_photos import plan_photos
@@ -266,8 +266,9 @@ class PlannerService:
     # ------------------------------------------------------------------- chat
     @_recorded("chat")
     def chat(self, body: dict | None, token: str | None = None, client: str = "") -> dict:
-        """POST /api/v1/chat {"message", "thread_id"?, "group"?}. It plans, asks for changes and answers; it has
-        no way to approve, book or cancel."""
+        """POST /api/v1/chat {"message", "thread_id"?, "group"?, "history"?}. It plans, asks for changes and
+        answers; it has no way to approve, book or cancel. ``history`` is what earlier replies gave in ``carry``: it is
+        used for this reply only and not saved."""
         user = self._user(token)
         self._limit("act", user, client)
         if not isinstance(body, dict):
@@ -301,17 +302,27 @@ class PlannerService:
         def revise(feedback: str) -> dict:
             return self.approve(thread_id, {"action": "revise", "feedback": feedback}, token, client)
 
-        def ask_ai(shown: dict, question: str) -> str | None:
+        # the same checks as for a new message, without recording them again: each was counted when first sent
+        history = chat_followup.clean(
+            body.get("history"), thread_id if state else None, scrub=guardrails.scrub,
+            allowed=lambda text: guardrails.check_input(text, require_topic=False)["allowed"],
+            private=chat_service.is_private)
+
+        def ask_ai(shown: dict, question: str, earlier: list | None = None) -> str | None:
             self._begin_run()
-            return chat_service.ai_answer(shown, question, getattr(self.planner.deps, "llm", None))
+            if earlier:
+                observe.keep("uses_history", True)        # so that no record keeps a prompt holding earlier messages
+            return chat_service.ai_answer(shown, question, getattr(self.planner.deps, "llm", None), earlier=earlier)
 
         def ask_guide(shown: dict, question: str) -> dict:
             self._begin_run()
+            if "Follow-up question:" in question:         # it holds an earlier message too
+                observe.keep("uses_history", True)
             return self.guides.ask(chat_service.destination_name(shown), question,
                                    getattr(self.planner.deps, "llm", None))
 
         out = chat_service.respond(clean, state, plan=plan, revise=revise, ask_ai=ask_ai,
-                                   ask_guide=ask_guide if guide_chat.enabled() else None)
+                                   ask_guide=ask_guide if guide_chat.enabled() else None, history=history)
         observe.run_detail("reply", out.get("reply"))
         observe.set_run(reply_source=out.get("source"), actions=out.get("actions"))
         made = (out.get("result") or {}).get("thread_id")

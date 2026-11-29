@@ -128,6 +128,10 @@ export default function ChatPanel({ messages, draft, onDraft, onSend, sending, r
               : micMissing || "Speech becomes text for you to check before sending. Recordings go to Groq, so don't "
                 + "say card or ID numbers or passwords."}
         </p>
+        <p className="chat-hint">
+          So follow-ups make sense, your last few messages and my replies are sent with a new one, for that reply only.
+          If AI is on, a follow-up may send them to the AI provider too.
+        </p>
       </form>
     </section>
   );

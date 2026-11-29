@@ -182,15 +182,16 @@ The **Chat** button (bottom right) opens a chat that uses the same planner as th
 * **Ask:** cost, travel, hotel, weather, food, warnings, booking status or "show day 2" are answered by rules from the
   saved plan. Only a question no rule covers goes to an AI model (Groq, then Gemini, then Ollama). It is given the plan
   but no group names or saved preferences, and its answer is marked as an AI answer. It can be wrong.
-  A question about the destination goes to its travel guide first (next section).
+  A question about the destination goes to its travel guide first ([below](#answers-from-travel-guides)).
 * **Never from the chat:** approving, booking and cancelling. Those are only the buttons, so a misheard word cannot
   book anything. Visa and entry questions and emergency questions get fixed replies without any AI model: the app
   never says whether a visa is needed, and emergency numbers come only from "Emergency help".
 * **Voice:** press **Speak**, then **Stop** (at most one minute). The recording goes to Groq's Whisper model, the
   words appear in the text box, and nothing is sent until you press **Send**. It needs `GROQ_API_KEY`, works in
   English for now, and uses the microphone only while recording. Browsers allow the microphone on `localhost` or HTTPS.
-* **Privacy:** the app does not save recordings, and chat messages stay only on the screen. The audio itself goes to
-  Groq, and no text check can remove something sensitive from audio before it is sent, so don't say card or ID numbers
+* **Privacy:** the app does not save recordings or the chat. Messages are kept on your screen, and the last few go
+  back to the app with a new message so that a follow-up makes sense ([next section](#follow-up-questions-in-the-chat)).
+  The audio itself goes to Groq, and no text check can remove something sensitive from audio before it is sent, so don't say card or ID numbers
   or passwords. If the returned text contains one, it is discarded.
 * **If voice is refused:** the message says whether Groq rejected the key (401), blocked the voice model in your
   organization or project settings, or refused for another reason. The server window prints Groq's reason, without
@@ -198,6 +199,70 @@ The **Chat** button (bottom right) opens a chat that uses the same planner as th
   removed.
 * **Limits:** `VOICE_DAILY_LIMIT` (default 100 recordings a day) and 10 recordings a minute. Check your Groq account's
   free limits.
+
+## Follow-up questions in the chat
+
+The chat understands a follow-up such as "and the next one?" after a day, or "how much is it?" after the hotel. This
+is short **chat follow-up memory**. It does not make the planning agents learn anything, and it never changes how a
+trip is planned. (What the app remembers about a signed-in traveller is separate: see **Accounts and memory**
+above.)
+
+* **How it works:** with a reply about your plan, the app hands the page a small note of what was asked and answered.
+  The page sends the last few, at most three, with your next message. The app uses them for that one reply and does
+  not save them. A reload, signing in or out, or a new plan starts afresh, and so does any other kind of reply: a
+  change, a booking question, a visa question or an emergency.
+* **Without AI:** rules handle moving between days ("next one", "go back one", "the third day", "will it rain that
+  day?") and a bare price question after the hotel or the travel ("how much is it?"). Only the wordings the rules
+  know work. "And tomorrow?" and "then?" are left unanswered because they are unclear.
+* **With AI:** when no rule can answer and the new message seems to point back ("it", "those", "what about ..."), the
+  earlier messages are given to the AI model with the plan. It can still misunderstand them.
+* **Travel guide:** after an answer from the guide, your earlier question is looked up together with the new one
+  ("what about the rest of the year?"). An earlier reply is never added. After an answer about your plan, a question
+  with "it" or "those" ("is it near the beach?" after the hotel) is not looked up in the guide, which knows nothing
+  of your plan; a **Check the travel guide** button is offered instead. The rules for telling these apart are simple,
+  and can pick the wrong one.
+* **What earlier messages can never do:** change the plan, plan a new trip, approve, book or cancel. Those are read
+  from the new message alone. They are also never treated as facts: an AI answer is still checked against the plan or
+  the guide only.
+* **Not trusted:** the app checks what the page sends back as it checks a new message. It keeps at most three
+  exchanges about the plan on screen, drops visa and emergency messages and messages its safety rules refuse, and
+  removes card numbers.
+* **Privacy:** with AI on, your recent messages and the chat's replies to them can go to the AI provider with a
+  follow-up. A travel-guide lookup gets only your earlier question; an AI answer from your plan gets the earlier
+  messages and replies. The dashboard never records earlier messages,
+  also when detailed records are on. As before, detailed records keep the new message and its reply, and AI replies
+  are saved on your computer so that the same request is not sent twice.
+* **Testing:** `python evals/run_followup_eval.py` runs fixed conversations on one built-in Goa plan; `--no-history`
+  runs them without earlier messages. The same author wrote the cases and the code, so this is not an independent
+  test. With AI off:
+
+  | Cases | Without earlier messages (same as before this feature) | With them |
+  | --- | --- | --- |
+  | 15 follow-ups, written before the code | 0 | 15 |
+  | 12 other wordings, written after the first version | 0 | 10 |
+  | 13 checks that earlier messages change or book nothing, and do not change other answers | 13 | 13 |
+
+  The first version of the code understood only **1 of those 12** other wordings. The rules were then widened, so the
+  10 is not a measure of wordings the code has never seen. Expect real people to phrase things in ways the rules do
+  not know.
+* **With AI on, measured once** (2026-11-29, `--ai`, which adds five follow-ups whose replies have to be read by
+  hand): the automatic totals were the same as in the table. All 12 replies that came from the AI or the travel guide
+  were then read by one reader (an AI assistant). No second person has checked them.
+
+  | Follow-up | What came back |
+  | --- | --- |
+  | "can i book a uber there?", then "is there another app instead?" | **Right:** it named Goa Miles, as the guide does |
+  | the guide's safe swimming months, then "what about the rest of the year?" | **Not answered,** although the guide says not to get into the water in the off season |
+  | day 2, then "is it too tiring?" | **Wrong:** it judged the whole trip and named lunch breaks and short transfers. Day 2 has no lunch break, and the plan does not say how long transfers take |
+  | day 3, then "which of those is indoors?" | **Unsupported:** the plan does not say what is indoors |
+  | the hotel, then "is it near the beach?" | **Unsupported:** it said yes. The plan has no distances, and the hotel is an estimate for an area |
+
+  Seeing what a follow-up refers to does not make the answer right. The automatic checks let all three bad answers
+  through. Two more bad replies appeared in cases that passed, because the checks did not look for them: "and again?"
+  right after a change got a meaningless reply from the travel guide ("the Portuguese"), and "and the next one?" with
+  nothing before it got a guess (day 2). Neither had an earlier message to use, so both took the same route as before
+  this feature. A comparison run without earlier messages does not count for the AI: it gave no reply to 40 of 56
+  requests, and the cause was not recorded.
 
 ## Answers from travel guides
 
@@ -226,7 +291,7 @@ With a plan on screen, the chat can answer a question about the destination from
 * **Limits:** only the destination's main guide page is read (a big city's district pages are not). It needs
   `REAL_DATA=1` and an AI key or Ollama. `GUIDE_ANSWERS=0` switches it off.
 * **What is sent:** Wikivoyage gets the destination name. The AI model gets your question and the guide passages,
-  without your plan. A guide that was read is kept on your computer for 30 days.
+  without your plan. For a follow-up to a guide answer, your earlier question is added to the new one. A guide that was read is kept on your computer for 30 days.
 
 ## When rain drops an interest
 
@@ -310,9 +375,9 @@ python -m app.observability 3 --text   with the detailed text, if it was kept
   hidden, and text that looks like a card or ID number, code or password is withheld. Prompts that carry saved
   preferences are not kept. Cleaning works by pattern, so it cannot recognise every personal detail someone types
   (a street address, or a name that is not in the group list). Switch it on only when you need it.
-* **Never recorded:** keys, sign-in tokens, passwords, audio and transcripts, emergency help and trip toolkit
-  requests, and the text of chat messages about an emergency (a chat reply fixed in advance is counted by its topic
-  only).
+* **Never recorded:** keys, sign-in tokens, passwords, audio and transcripts, earlier chat messages sent back for a
+  follow-up, emergency help and trip toolkit requests, and the text of chat messages about an emergency (a chat reply
+  fixed in advance is counted by its topic only).
 * Deleting an account also deletes its records. Recording problems never stop or change a plan.
 * With `TOOLS_MODE=mcp`, tool calls are recorded but the data lookups inside the tool server are not.
 
@@ -372,6 +437,7 @@ runs and 30 live and voice runs).
 | Offline | `python evals/run_evals.py` | nothing: no internet, no AI, fixed date, so the same code gives the same result |
 | Live AI | `python evals/run_live_evals.py` (`--list` shows the plan and calls nothing) | an AI key in `.env` |
 | Voice (optional) | `python evals/run_voice_test.py --list`, record, then run without `--list` | `GROQ_API_KEY` |
+| Chat follow-ups | `python evals/run_followup_eval.py` ([details](#follow-up-questions-in-the-chat)) | nothing; `--ai` uses an AI key |
 
 **Offline.** The 23 planning requests (planner against a single-agent baseline), `reading_cases.json` (exact start
 dates and other phrasings) and `chat_cases.json` (answers, fixed replies, and that the chat never books). A

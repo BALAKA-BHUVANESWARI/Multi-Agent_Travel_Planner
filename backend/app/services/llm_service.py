@@ -187,14 +187,18 @@ class LLMRouter:
             result = self._ask(step, role, chain, system, user, schema)
             if result is None:
                 step.fail("failed")
-                step.detail("error", self.last_failure or "")
+                if self._keep_text(role):
+                    step.detail("error", self.last_failure or "")
             elif self._keep_text(role):
                 step.detail("reply", result)
             return result
 
     @staticmethod
     def _keep_text(role: str) -> bool:
-        """False when the prompt carries a traveller's saved preferences: those are never recorded."""
+        """False when the prompt carries a traveller's saved preferences or earlier chat messages: neither is ever
+        recorded."""
+        if role == "chat" and observe.run_value("uses_history"):
+            return False
         return not (role == "activities" and observe.run_value("uses_memory"))
 
     def _ask(self, step, role: str, chain: list, system: str, user: str, schema: dict) -> dict | None:
@@ -267,7 +271,8 @@ class LLMRouter:
                         obj = _extract_json(content)
                     except ProviderError as e:
                         call.fail("http_error" if e.status else "network")
-                        call.detail("error", str(e).replace(p["key"], "***"))
+                        if not observe.run_value("uses_history"):     # an error can quote the prompt back
+                            call.detail("error", str(e).replace(p["key"], "***"))
                         raise
                     except (KeyError, IndexError, ValueError, TypeError):
                         call.fail("unreadable")
