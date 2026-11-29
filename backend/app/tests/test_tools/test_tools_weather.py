@@ -7,7 +7,6 @@ from app.integrations import openmeteo, wikivoyage
 from app.integrations import openstreetmap as osm
 from app.tools import (
     accommodation_tools,
-    booking_tools,
     flight_tools,
     places_tools,
     weather_tools,
@@ -57,12 +56,6 @@ def test_hotels_tiers_and_seasons():
     assert p[0] > p[1] > p[2]
     assert peak["options"][0]["price_night_per_room"] > low["options"][0]["price_night_per_room"]
     assert accommodation_tools.search_hotels("goa", "2026-12-10", 4, 3)["rooms"] == 2
-
-
-def test_booking_deterministic():
-    assert booking_tools.book_trip("k1")["booking_id"] == booking_tools.book_trip("k1")["booking_id"]
-    assert booking_tools.book_trip("k1")["booking_id"] != booking_tools.book_trip("k2")["booking_id"]
-    assert "MOCK" in booking_tools.book_trip("k1")["status"]
 
 
 # ------------------------------------------------------------------ weather

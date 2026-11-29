@@ -24,11 +24,8 @@ ARGS = {
                               sights=[{"id": "a", "name": "Fort Aguada"}]),
     "find_help_nearby": dict(lat=15.38, lon=73.83),
     "local_tips": dict(destination="goa"),
-    "book_trip": dict(idempotency_key="abc", summary={"x": 1}),
     "recommend_destinations": dict(origin="delhi", start_date="2027-01-10", days=4, travelers=2, budget=90000,
                                    preferences=["beach"]),
-    "cancel_booking": dict(booking_id="MOCK-1", idempotency_key="abc", start_date="2026-12-10",
-                           today="2026-11-24", total=1000),
 }
 
 

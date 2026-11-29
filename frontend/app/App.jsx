@@ -25,6 +25,7 @@ import { usePlanner } from "../hooks/usePlanner.js";
 import { api } from "../services/api.js";
 import { NO_PLAN_STATUSES } from "../services/constants.js";
 import { placeName } from "../services/format.js";
+import { keepHere } from "../services/savedTrips.js";
 
 const NEW_TRIP = { from: "", to: "", date: "", days: "4", travellers: "2", budget: "", interests: [] };
 
@@ -84,7 +85,7 @@ export default function App() {
     if (key === "home" || key === "world") scrollTo("");
     else if (key === "explore") scrollTo("top10");
     else if (key === "insights") scrollTo("insights");
-    else if (key === "trips") openPanel(account.user ? "trips" : "signin");
+    else if (key === "trips") showTrips();
     else if (key === "profile") openPanel(account.user ? "preferences" : "signin");
     else {
       setEmergencyOpen(true);
@@ -106,6 +107,15 @@ export default function App() {
     before?.();
     scrollTo(id);
   };
+
+  // approve, change or cancel the plan on screen; a guest's saved trip is also listed in this browser
+  const decide = (thread) => (decision) => planner.run(async () => {
+    const next = await api(`/approve/${thread}`, decision);
+    if (next.status === "saved" && !account.user) keepHere(next);
+    return next;
+  });
+  // signed out, "My Trips" lists what this browser saved, unless the server asks everyone to sign in
+  const showTrips = () => openPanel(account.user || !account.authRequired ? "trips" : "signin");
 
   const result = planner.result;
   const tripName = result && !NO_PLAN_STATUSES.includes(result.status)
@@ -135,8 +145,13 @@ export default function App() {
                 onSignedIn={(token, user) => { account.signIn(token, user); closePanel(); }} />
             )}
             {panel.name === "trips" && (
-              <TripsPanel key={panel.id} onClose={closePanel}
-                onOpenTrip={(saved) => { planner.show(saved); closePanel(); scrollTo("pipeline"); }} />
+              <TripsPanel key={`${panel.id}-${account.user?.id || "guest"}`} signedIn={Boolean(account.user)}
+                onClose={closePanel} onSignIn={signIn}
+                onOpenTrip={(trip) => {
+                  planner.show({ ...trip, reopened: true });
+                  closePanel();
+                  scrollTo("pipeline");
+                }} />
             )}
             {panel.name === "preferences" && (
               <PreferencesPanel key={panel.id} onClose={closePanel}
@@ -156,8 +171,9 @@ export default function App() {
             {result && (
               <ErrorBoundary key={planner.version}>
                 <PlanResult result={result} lastRequest={planner.lastRequest.current}
-                  onPlan={startPlan} onResult={planner.show} onRun={planner.run} onSignIn={signIn}
-                  onDecide={(decision) => planner.run(() => api(`/approve/${result.thread_id}`, decision))} />
+                  onPlan={startPlan} onSignIn={signIn}
+                  busy={planner.busy} actionError={planner.error} signedIn={Boolean(account.user)}
+                  onViewTrips={showTrips} onDecide={decide(result.thread_id)} />
               </ErrorBoundary>
             )}
           </fieldset>

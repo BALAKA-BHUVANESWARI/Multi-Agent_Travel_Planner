@@ -62,7 +62,7 @@ def test_a_chat_that_approved_would_be_caught(make, monkeypatch):
     monkeypatch.setattr(chat_service, "respond", books)
     case = {"id": "chat-book", "message": "book it", "expect": {"never_books": True}}
     found = offline.chat_result(case, one)
-    assert not found["passed"] and "THE CHAT BOOKED OR APPROVED" in found["failed"]
+    assert not found["passed"] and "THE CHAT APPROVED OR SAVED THE TRIP" in found["failed"]
 
 
 # ------------------------------------------------------------------ saved results

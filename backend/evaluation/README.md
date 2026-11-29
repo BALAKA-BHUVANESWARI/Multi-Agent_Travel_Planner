@@ -199,7 +199,7 @@ The judge (`judge.py`, cases in `datasets/judge_cases.json`) gives opinions on w
 **not** the source of truth: its scores never pass or fail anything and are never added to a pass rate. It is told
 not to check sums, dates, times, data format, prices or availability.
 
-It is sent the request, the expected constraints, the written plan (without the mock booking), the planner's notes,
+It is sent the request, the expected constraints, the written plan (without the note that it was saved), the planner's notes,
 the group report and a shortened copy of the source records. The plans are built offline by the app's rules and
 templates, so no AI wrote the text being judged. Only these made-up requests are sent to the provider.
 

@@ -58,7 +58,9 @@ function Insights({ date }) {
         </span>
       </div>
       <div className="tip"><Icon name="wallet" /><span>Prices are estimates unless a plan marks them <b>live</b>.</span></div>
-      <div className="tip"><Icon name="check" /><span>Nothing is booked until you approve, and booking is a mock.</span></div>
+      <div className="tip">
+        <Icon name="check" /><span>Approving a plan saves it. Nothing is booked or paid for.</span>
+      </div>
     </section>
   );
 }

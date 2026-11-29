@@ -1,6 +1,6 @@
 // The current planning result and the actions that change it.
 import { useCallback, useRef, useState } from "react";
-import { api } from "../services/api.js";
+import { api, messageOf } from "../services/api.js";
 
 export function usePlanner(readMembers) {
   // `version` goes up with every new result, so the screen below it starts fresh (open boxes and typed text reset)
@@ -10,11 +10,12 @@ export function usePlanner(readMembers) {
 
   const show = useCallback((result) => setView((v) => ({ result, version: v.version + 1, error: "" })), []);
   const clear = useCallback(() => setView((v) => ({ result: null, version: v.version + 1, error: "" })), []);
-  const fail = useCallback((e) => setView((v) => ({ ...v, error: e.message })), []);
+  const fail = useCallback((e) => setView((v) => ({ ...v, error: messageOf(e) })), []);
 
   // run a request that answers with a new result; the old one stays on screen if it fails
   const run = useCallback(async (request) => {
     setBusy(true);
+    setView((v) => (v.error ? { ...v, error: "" } : v));       // so the same failure twice is seen twice
     try {
       show(await request());
     } catch (e) {

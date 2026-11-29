@@ -28,7 +28,7 @@ export default function Overview({ data }) {
         <Tile label="Asked for more info" value={count(status("needs_info"))} note="not an error" />
         <Tile label="Blocked or refused" value={count(status("blocked") + status("refused") + status("rate_limited"))} note={`blocked ${status("blocked")} · refused ${status("refused")} · rate limited ${status("rate_limited")}`} />
         <Tile label="Failed requests" value={count(data.failed_requests)} />
-        <Tile label="Bookings (mock)" value={count(data.bookings)} />
+        <Tile label="Saved trips" value={count(data.saved_trips)} />
       </div>
 
       <Card title="Time to make a full plan" note="Only plans that reached “awaiting approval” are timed. Median is the middle value; 9 in 10 finished within the p90 time.">

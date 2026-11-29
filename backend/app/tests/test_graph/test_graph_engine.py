@@ -45,8 +45,10 @@ def test_graph_interrupt_resume_and_feedback_loop():
     s2 = g.resume("t2", {"action": "revise", "feedback": "make it cheaper"})
     assert s2["status"] == "awaiting_approval" and s2["strategy"] == "cheaper" and s2["revisions"] == 1
     s3 = g.resume("t2", {"action": "approve"})
-    assert s3["status"] == "booked" and s3["booking"]["booking_id"].startswith("MOCK-")
-    assert g.resume("t2", {"action": "approve"})["booking"] == s3["booking"]
+    assert s3["status"] == "saved" and not s3.get("booking")
+    assert "No bookings or payments have been made." in s3["message"] and "## Saved" in s3["summary"]
+    assert g.resume("t2", {"action": "approve"}) == s3
+    assert [l["agent"] for l in s3["log"]].count("save") == 1
 
 
 def test_graph_guardrail_and_missing_info_end_early():
@@ -66,7 +68,7 @@ def test_graph_survives_restart(tmp_path):
     g1 = GraphPlanner(deps(db=db))
     g1.start("Plan a 5 day trip to Goa from Delhi in December, budget 3 lakh for 2", thread_id="r")
     g2 = GraphPlanner(deps(db=db))                       # new process, same files
-    assert g2.resume("r", {"action": "approve"})["status"] == "booked"
+    assert g2.resume("r", {"action": "approve"})["status"] == "saved"
 
 
 def test_engine_self_check_and_selection():
@@ -90,7 +92,7 @@ def test_fastapi_app():
     tid = plan["thread_id"]
     assert client.get(f"/api/v1/plan/{tid}").json()["status"] == "awaiting_approval"
     assert client.post(f"/api/v1/approve/{tid}", json={"action": "bogus"}).status_code == 422
-    assert client.post(f"/api/v1/approve/{tid}", json={"action": "approve"}).json()["status"] == "booked"
+    assert client.post(f"/api/v1/approve/{tid}", json={"action": "approve"}).json()["status"] == "saved"
     assert client.get("/api/v1/plan/missing").status_code == 404
     page = client.get("/")
     assert page.status_code == 200 and "<title>" in page.text   # the built app, or the "not built yet" page

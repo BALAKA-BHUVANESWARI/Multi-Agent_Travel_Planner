@@ -16,8 +16,7 @@ function messageFor(result) {
     }
     return [result.status === "blocked" ? "bad" : "warn", result.message];
   }
-  if (result.status === "booked") return ["ok", `Booked (MOCK): ${result.booking.booking_id}. ${result.booking.status}`];
-  return [result.status === "booking_cancelled" ? "warn" : "ok", result.message];
+  return ["ok", result.message];
 }
 
 export default function PlanMessage({ result, error }) {

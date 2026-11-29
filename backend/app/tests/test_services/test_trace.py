@@ -64,8 +64,8 @@ def test_approve_and_get_report_metrics(make):
     svc = PlannerService(make())
     tid = svc.plan(REQUEST)["thread_id"]
     done = svc.approve(tid, {"action": "approve"})
-    assert done["status"] == "booked" and done["metrics"]["kind"] == "approve"
-    assert {"book", "writer"} <= set(done["metrics"]["agents"])
+    assert done["status"] == "saved" and done["metrics"]["kind"] == "approve"
+    assert {"save", "writer"} <= set(done["metrics"]["agents"])
     assert svc.get(tid)["metrics"]["kind"] == "approve"      # GET returns the latest run for the thread
 
 

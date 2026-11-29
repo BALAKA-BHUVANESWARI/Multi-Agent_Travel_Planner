@@ -372,4 +372,4 @@ def test_resolved_place_survives_replans_and_feedback(make):
     s2 = p.resume(s["thread_id"], {"action": "revise", "feedback": "make it cheaper"})
     assert s2["status"] in ("awaiting_approval", "needs_info") and s2["constraints"]["destination_geo"]["cc"] == "TH"
     done = p.resume(s["thread_id"], {"action": "approve"})
-    assert done["status"] == "booked"
+    assert done["status"] == "saved"

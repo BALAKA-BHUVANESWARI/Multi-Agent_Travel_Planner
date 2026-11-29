@@ -31,11 +31,11 @@ def test_langgraph_steps_and_the_approval_are_recorded(make):
     state = svc.plan(GOA)
     svc.approve(state["thread_id"], {"action": "revise", "feedback": "zzz qqq"})
     svc.approve(state["thread_id"], {"action": "approve"})
-    booked, revised, plan = recorder.store.runs()
+    saved, revised, plan = recorder.store.runs()
     agents = {s["name"] for s in recorder.store.spans(plan["id"]) if s["type"] == "agent"}
     assert {"guardrail", "intake", "flight", "hotel", "weather", "activities", "budget", "critic"} <= agents
     tools = [s for s in recorder.store.spans(plan["id"]) if s["type"] == "tool"]
     assert tools and all(s["parent_id"] for s in tools)
     assert "feedback_check" in {s["name"] for s in recorder.store.spans(revised["id"])}
-    assert booked["attrs"]["outcome"] == "booked"
-    assert any(s["name"] == "writer" for s in recorder.store.spans(booked["id"]))
+    assert saved["attrs"]["outcome"] == "saved"
+    assert any(s["name"] == "writer" for s in recorder.store.spans(saved["id"]))

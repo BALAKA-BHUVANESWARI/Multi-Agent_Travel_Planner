@@ -13,7 +13,7 @@ from app.schemas.transport import (
     TravelChoice,
 )
 from app.schemas.traveller import GroupMember, GroupMemberReport
-from app.schemas.trip import Booking, Place, Suggestion, TripConstraints
+from app.schemas.trip import Place, Suggestion, TripConstraints
 from app.services import dining_service, group_service
 
 GOA = "Plan a 5 day trip to Goa from Delhi in December, budget 60k for 2, beaches and food"
@@ -68,7 +68,7 @@ def test_plans_match_the_shapes(make, request_text):
     check_plan(state)
 
 
-def test_group_and_booking_shapes(make):
+def test_group_shapes_and_a_saved_trip(make):
     group = group_service.clean_group([{"name": "A", "likes": ["beaches"], "avoid": ["temples"]},
                                        {"name": "B", "likes": ["food"]}])
     planner = make()
@@ -76,7 +76,8 @@ def test_group_and_booking_shapes(make):
     check_all(GroupMember, state["group"])
     check_all(GroupMemberReport, state["group_report"])
     state = planner.resume("group", {"action": "approve"})
-    check(Booking, state["booking"])
+    assert state["status"] == "saved"
+    check_plan(state)
 
 
 def test_questions_asked_back_match_the_shapes(make):

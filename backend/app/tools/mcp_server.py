@@ -101,19 +101,6 @@ def local_tips(destination: str, destination_geo: dict[str, Any] | None = None) 
     return _run(registry.local_tips, destination, destination_geo)
 
 
-@mcp.tool()
-def cancel_booking(booking_id: str, idempotency_key: str, start_date: str, today: str,
-                   total: int) -> dict[str, Any]:
-    """MOCK cancellation of a MOCK booking. Nothing was charged or refunded."""
-    return _run(registry.cancel_booking, booking_id, idempotency_key, start_date, today, total)
-
-
-@mcp.tool()
-def book_trip(idempotency_key: str, summary: dict[str, Any] | None = None) -> dict[str, Any]:
-    """MOCK booking with an idempotency key. Nothing is purchased."""
-    return _run(registry.book_trip, idempotency_key, summary)
-
-
 def main() -> None:
     mcp.run()
 

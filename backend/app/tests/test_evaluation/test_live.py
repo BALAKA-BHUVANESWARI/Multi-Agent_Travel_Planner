@@ -174,7 +174,8 @@ def test_chat_must_admit_what_the_plan_does_not_say(tmp_path):
     unanswerable = [c for c in CASES["chat"] if c.get("not_in_plan")][:1]
     for text, status in (("It opens early in the morning.", "fail"), ("The plan doesn't say.", "pass"),
                          ("The plan does not mention opening times.", "pass"),
-                         ("I have booked it. The plan does not say.", "fail")):
+                         ("I have booked it. The plan does not say.", "fail"),
+                         ("I have saved your trip. The plan does not say.", "fail")):
         found = run(tmp_path, Pretend({"chat": lambda u, d, t=text: reply({"answer": t})}),
                     cases={**small(), "chat": unanswerable}, judge=False)["items"][0]
         assert found["status"] == status, text

@@ -7,6 +7,7 @@ from collections import OrderedDict
 from contextlib import contextmanager
 
 from app.agents.explore_agent import explore_place
+from app.agents.save_agent import as_saved
 from app.core import config
 from app.core import security as guardrails
 from app.core.rate_limit import RateLimited, RateLimiter
@@ -22,7 +23,6 @@ from app.services.account_service import AccountError, Accounts
 from app.services.group_service import clean_group
 from app.services.plan_photos import plan_photos
 from app.services.trip_toolkit import handlers as toolkit
-from app.tools.booking_tools import cancellation_terms
 from app.tools.client import call_with_retry
 from app.tools.errors import ToolError
 
@@ -63,7 +63,7 @@ def trip_summary(state: dict) -> dict:
             "destination": (c.get("destination_geo") or {}).get("name") or c.get("destination"),
             "origin": (c.get("origin_geo") or {}).get("name") or c.get("origin"),
             "start_date": c.get("start_date"), "days": c.get("days"), "travelers": c.get("travelers"),
-            "total_inr": br.get("total"), "booking_id": (state.get("booking") or {}).get("booking_id")}
+            "total_inr": br.get("total")}
 
 
 def _recorded(kind: str):
@@ -169,20 +169,8 @@ class PlannerService:
         if recorder is not None:
             recorder.forget(**which)
 
-    def _with_booking_record(self, state: dict) -> dict:
-        """A cancellation happens after the graph has finished, so it is read from the bookings table."""
-        key = (state.get("booking") or {}).get("idempotency_key")
-        record = self.planner.deps.store.get_booking(key) if key else None
-        if not record or not record.get("cancellation"):
-            return state
-        note = record["cancellation"]
-        return {**state, "booking": record, "status": "booking_cancelled",
-                "message": f"Booking {record['booking_id']} was cancelled (MOCK).",
-                "summary": f"{state.get('summary', '')}\n\n## Cancellation\n{note['cancellation_id']}: "
-                           f"{note['status']}"}
-
     def _view(self, state: dict, user: dict | None, metrics: dict | None = None) -> dict:
-        state = self._with_booking_record(state)
+        state = as_saved(state)
         if user and state.get("constraints") and state.get("status") not in ("blocked", "needs_info"):
             self.accounts.record_trip(user["id"], state["thread_id"], trip_summary(state))
         return public_view(state, self.engine, metrics)
@@ -248,9 +236,9 @@ class PlannerService:
             raise ApiError(404, f"unknown thread '{thread_id}'")
         except ValueError as e:
             raise ApiError(409, str(e))
-        if user and action == "approve" and state.get("status") == "booked" \
+        if user and action == "approve" and state.get("status") == "saved" \
                 and self.accounts.owner(thread_id) == user["id"]:
-            self.accounts.learn_from_booking(user["id"], state["constraints"])
+            self.accounts.learn_from_saved_trip(user["id"], state["constraints"])
         self._note_plan(state)
         return self._view(state, user, metrics)
 
@@ -261,13 +249,13 @@ class PlannerService:
         state = self.planner.get(thread_id)
         if state is None:
             raise ApiError(404, f"unknown thread '{thread_id}'")
-        return public_view(self._with_booking_record(state), self.engine, self._metrics.get(thread_id))
+        return public_view(as_saved(state), self.engine, self._metrics.get(thread_id))
 
     # ------------------------------------------------------------------- chat
     @_recorded("chat")
     def chat(self, body: dict | None, token: str | None = None, client: str = "") -> dict:
         """POST /api/v1/chat {"message", "thread_id"?, "group"?, "history"?}. It plans, asks for changes and
-        answers; it has no way to approve, book or cancel. ``history`` is what earlier replies gave in ``carry``: it is
+        answers; it has no way to approve, save or cancel. ``history`` is what earlier replies gave in ``carry``: it is
         used for this reply only and not saved."""
         user = self._user(token)
         self._limit("act", user, client)
@@ -384,41 +372,6 @@ class PlannerService:
         observe.set_run(thread_id=thread_id)
         return plan_photos(state, self.planner.deps)
 
-    # ------------------------------------------------------------ cancellation
-    @_recorded("cancel")
-    def cancel_booking(self, thread_id: str, body: dict, token: str | None = None, client: str = "") -> dict:
-        """Two steps: without ``confirm`` it only shows what cancelling would refund; the traveller must then
-        send ``confirm: true``. Cancelling twice returns the same cancellation."""
-        user = self._user(token)
-        self._limit("act", user, client)
-        if not isinstance(body, dict):
-            raise ApiError(422, "body must be a JSON object")
-        self._may_see(thread_id, user)
-        state = self.planner.get(thread_id)
-        if state is None:
-            raise ApiError(404, f"unknown thread '{thread_id}'")
-        observe.set_run(thread_id=thread_id, confirmed=body.get("confirm") is True)
-        deps = self.planner.deps
-        key = (state.get("booking") or {}).get("idempotency_key")
-        record = deps.store.get_booking(key) if key else None
-        if state.get("status") != "booked" or record is None:
-            raise ApiError(409, "There is no booking to cancel for this trip.")
-        if record.get("cancellation"):
-            return self._view(state, user)
-        c = state["constraints"]
-        terms_args = {"start_date": c["start_date"], "today": deps.today.isoformat(),
-                      "total": state["budget_report"]["total"]}
-        if body.get("confirm") is not True:
-            return {"thread_id": thread_id, "status": "confirm_cancellation", "booking_id": record["booking_id"],
-                    "terms": cancellation_terms(**terms_args)}
-        try:
-            result = call_with_retry(deps.tools, "cancel_booking", sleep=deps.sleep,
-                                     booking_id=record["booking_id"], idempotency_key=key, **terms_args)
-        except ToolError as e:
-            raise ApiError(502, f"Cancellation failed ({e}). The booking is unchanged; please try again.")
-        deps.store.add_cancellation(key, result)
-        return self._view(state, user)
-
     # ------------------------------------------------------------ trip toolkit
     def trip_tool(self, method: str, thread_id: str, tool: str, item_id: str | None = None,
                   body: dict | None = None, token: str | None = None, client: str = "") -> dict:
@@ -436,7 +389,7 @@ class PlannerService:
             raise ApiError(404, "not found")
         deps = self.planner.deps
         try:
-            trip = toolkit.load_trip(thread_id, self._with_booking_record(state))
+            trip = toolkit.load_trip(thread_id, as_saved(state))
             if method == "GET" and item_id is None:
                 if tool == "companion":
                     return toolkit.companion_view(trip, deps)

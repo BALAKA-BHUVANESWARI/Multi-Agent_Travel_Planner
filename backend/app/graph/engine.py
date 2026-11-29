@@ -44,7 +44,7 @@ def graph_self_check() -> tuple[bool, str]:
             if s.get("status") != "awaiting_approval":
                 return False, f"unexpected status {s.get('status')}"
             s = gp.resume(s["thread_id"], {"action": "approve"})
-            if s.get("status") != "booked":
+            if s.get("status") != "saved":
                 return False, f"unexpected final status {s.get('status')}"
         return True, "ok"
     except Exception as e:                                   # noqa: BLE001 (any failure -> fall back)

@@ -14,21 +14,21 @@ const STATES = {
   working: ["Planning your trip…", "The agents are working."],
   question: ["Your answer is needed", "See the message below."],
   ready: ["Plan ready", "Review it below, then approve or ask for changes."],
-  booked: ["Booked (mock)", "Nothing is really charged."],
+  saved: ["Trip saved", "No bookings or payments were made."],
   stopped: ["No plan yet", "See the message below."],
 };
 
 export function pipelineState({ busy, error, result }) {
   if (busy) return "working";
-  if (error) return "stopped";
+  if (error && !result?.itinerary) return "stopped";          // a failed button leaves the plan as it was
   if (!result) return "idle";
   if (result.status === "needs_info") return "question";
-  if (result.status === "booked") return "booked";
+  if (result.status === "saved") return "saved";
   return result.itinerary && !["blocked", "cancelled"].includes(result.status) ? "ready" : "stopped";
 }
 
 export default function AgentPipeline({ state }) {
-  const done = state === "ready" || state === "booked";
+  const done = state === "ready" || state === "saved";
   const [title, note] = STATES[state];
   return (
     <section className={"pipeline " + state} id="pipeline" aria-live="polite">

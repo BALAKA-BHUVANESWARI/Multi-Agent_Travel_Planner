@@ -20,7 +20,7 @@ RUN_STATUSES = ("ok", "needs_info", "blocked", "refused", "rate_limited", "faile
 KINDS = ("plan", "approve", "chat", "voice", "explore", "photos", "cancel")
 PERIODS = {"today": 1, "7d": 7, "30d": 30, "all": None}
 AGENT_ORDER = ("guardrail", "intake", "supervisor", "flight", "hotel", "weather", "activities", "merge", "budget",
-               "critic", "present", "book", "writer")
+               "critic", "present", "save", "book", "writer")
 GENERIC = "generic"
 _RUN_ID = re.compile(r"[0-9a-f]{32}")
 _NAME = re.compile(r"[A-Za-z0-9_.:/+\-]{1,80}")
@@ -209,8 +209,9 @@ def overview(data: Data) -> dict:
         "replans": sum(_replans(data.spans(r["id"])) for r in runs),
         "revisions": sum(1 for r in approvals if r["attrs"].get("action") == "revise"
                          and any(s["type"] == "agent" and s["name"] == "supervisor" for s in data.spans(r["id"]))),
-        "bookings": sum(1 for r in approvals
-                        if r["attrs"].get("action") == "approve" and r["attrs"].get("outcome") == "booked"),
+        # "booked": records made while approving still created a mock booking
+        "saved_trips": sum(1 for r in approvals if r["attrs"].get("action") == "approve"
+                           and r["attrs"].get("outcome") in ("saved", "booked")),
         "per_day": [{"day": day, **counts} for day, counts in sorted(days.items())][-31:],
         "recent_plans": [{"id": r["id"], "started": r["started"], "duration_ms": r["duration_ms"],
                           "days": r["attrs"].get("days"), "replans": r["attrs"].get("replans", 0)}

@@ -1,6 +1,7 @@
 """Every table the app uses. SQLite keeps each record as JSON text next to the keys it is looked up by."""
 
-# trips (checkpoints), mock bookings, cached AI replies, daily call counters, and the toolkit's records
+# trips (checkpoints), cached AI replies, daily call counters, and the toolkit's records. The bookings table is no
+# longer written; it stays so that deleting a trip also removes a mock booking made by an earlier version.
 PLANNER_TABLES = """
 CREATE TABLE IF NOT EXISTS checkpoints(thread_id TEXT PRIMARY KEY, state TEXT NOT NULL, updated TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS bookings(idempotency_key TEXT PRIMARY KEY, thread_id TEXT, booking TEXT NOT NULL, created TEXT NOT NULL);

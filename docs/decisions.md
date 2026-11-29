@@ -13,7 +13,7 @@
 | Retries share one counter for budget and critic (cap 2) | Hard upper bound on loops and cost | A critic retry can use up a budget retry |
 | Unrecognised feedback does not consume a revision | The user is not punished for a vague message | Needs a clear hint message (shown) |
 | `interrupt()` in a dedicated node preceded by a `present` node | State visible to the API is `awaiting_approval` while paused | One extra node |
-| Mock booking with idempotency key stored in SQLite | Demonstrates safe retries and double-click protection | Nothing real happens |
+| Approving saves the trip and books nothing (2026-11-29; replaced a mock booking) | The app cannot book anything, so it does not act as if it does. A saved trip ignores a second approve, so double clicks are safe | No booking or refund flow to demonstrate |
 | MCP tool errors returned as data | Keeps message and `retryable` across the protocol; the v2 SDK masks raised exceptions | Slightly non-standard error shape |
 | Keys only via `.env` (never committed); no key = rule-based mode | Zero cost, zero setup | Fewer LLM features by default |
 
@@ -106,8 +106,6 @@
   of cookies (no cross-site request forgery). No new dependency and no outside identity provider.
 * **Memory only fills gaps.** What the request says always wins, the plan says when memory was used, the budget is
   never kept, and "Forget everything" also stops learning.
-* **Cancellation is a second approval.** The first call only shows the mock refund; only a literal `confirm: true`
-  cancels, and repeating it changes nothing.
 * **The traveller chooses how to travel (2026-11-26).** Fixed hour limits hid train, bus, car and bike for places such
   as Pondicherry from Delhi. Raising them for one route only moved the cut-off, so they no longer block anything: they
   only trigger a warning, shown with the real leave and return dates. Only a missing land route blocks a mode.

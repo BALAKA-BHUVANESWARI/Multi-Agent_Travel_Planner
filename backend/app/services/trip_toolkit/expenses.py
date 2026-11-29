@@ -103,6 +103,6 @@ def summary(budget_report: dict, constraints: dict, entries: list[dict], today: 
              "per_person": _money(actual_total / travelers), "per_day": _money(actual_total / days)}
     notes = _insights(rows, total, travelers, days, finished)
     if cancelled:
-        notes.insert(0, "This trip's booking was cancelled; the comparison is with the plan as it stood.")
+        notes.insert(0, "This trip was cancelled; the comparison is with the plan as it stood.")
     return {"stage": "final" if finished else "so far", "categories": rows, "total": total, "insights": notes,
             "note": NOTE}

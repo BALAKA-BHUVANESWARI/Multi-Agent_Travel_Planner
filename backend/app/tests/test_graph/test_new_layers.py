@@ -34,7 +34,7 @@ def test_langgraph_keeps_group_changes_resets_warnings_and_deletes(tmp_path):
     assert planner.deps.store.load_state("g1") is None
 
 
-def test_fastapi_routes_for_accounts_cancellation_and_limits(tmp_path):
+def test_fastapi_routes_for_accounts_saved_trips_and_limits(tmp_path):
     pytest.importorskip("fastapi")
     pytest.importorskip("httpx")
     from fastapi.testclient import TestClient
@@ -55,12 +55,8 @@ def test_fastapi_routes_for_accounts_cancellation_and_limits(tmp_path):
     tid = plan["thread_id"]
     assert plan["group_report"][0]["name"] == "A"
     assert web.get(f"/api/v1/plan/{tid}").status_code == 404                       # not the owner
-    assert web.post(f"/api/v1/approve/{tid}", json={"action": "approve"}, headers=auth).json()["status"] == "booked"
-    preview = web.post(f"/api/v1/booking/{tid}/cancel", json={}, headers=auth).json()
-    assert preview["status"] == "confirm_cancellation"
-    done = web.post(f"/api/v1/booking/{tid}/cancel", json={"confirm": True}, headers=auth).json()
-    assert done["status"] == "booking_cancelled"
-    assert web.get("/api/v1/trips", headers=auth).json()["trips"][0]["status"] == "booking_cancelled"
+    assert web.post(f"/api/v1/approve/{tid}", json={"action": "approve"}, headers=auth).json()["status"] == "saved"
+    assert web.get("/api/v1/trips", headers=auth).json()["trips"][0]["status"] == "saved"
     limited = web.post("/api/v1/plan", json={"request": REQ}, headers=auth)
     assert limited.status_code == 429 and int(limited.headers["Retry-After"]) > 0
     assert web.delete("/api/v1/me/memory", headers=auth).json()["memory"] == {"remember": False}

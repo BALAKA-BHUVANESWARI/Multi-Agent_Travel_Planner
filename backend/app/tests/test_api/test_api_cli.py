@@ -45,9 +45,13 @@ def test_full_browser_flow_over_http(server):
     st, rev = call(server, f"/api/v1/approve/{tid}", {"action": "revise", "feedback": "make it cheaper"})
     assert st == 200 and rev["strategy"] == "cheaper" and rev["revisions"] == 1
     st, done = call(server, f"/api/v1/approve/{tid}", {"action": "approve"})
-    assert st == 200 and done["status"] == "booked" and done["booking"]["booking_id"].startswith("MOCK-")
+    assert st == 200 and done["status"] == "saved" and not done.get("booking")
+    assert done["message"] == ("Trip successfully saved! Your itinerary has been approved and saved. No bookings or "
+                               "payments have been made.")
     st, done2 = call(server, f"/api/v1/approve/{tid}", {"action": "approve"})
-    assert st == 200 and done2["booking"] == done["booking"]
+    assert st == 200 and (done2["status"], done2["log"]) == ("saved", done["log"])
+    assert call(server, f"/api/v1/plan/{tid}")[1]["status"] == "saved"
+    assert call(server, f"/api/v1/booking/{tid}/cancel", {"confirm": True})[0] == 404       # there is no booking
 
 
 def test_api_errors(server):
@@ -85,7 +89,7 @@ def test_cli_auto_approve(tmp_path, monkeypatch):
     out = io.StringIO()
     rc = cli.run(["--db", str(tmp_path / "t.db"), "--today", "2026-11-24", "--auto-approve", "--log", REQ], out=out)
     text = out.getvalue()
-    assert rc == 0 and "Booked (MOCK): MOCK-" in text and "agent log" in text and "5-day trip to Goa" in text
+    assert rc == 0 and "Trip successfully saved!" in text and "agent log" in text and "5-day trip to Goa" in text
 
 
 def test_cli_blocked_and_needs_info(tmp_path, monkeypatch):
@@ -106,7 +110,7 @@ def test_cli_json_and_resume(tmp_path, monkeypatch):
     tid = out.getvalue().split("[thread ")[1].split("]")[0]
     out = io.StringIO()
     assert cli.run(["--db", db, "--today", "2026-11-24", "--resume", tid, "--auto-approve"], out=out) == 0
-    assert "Booked (MOCK)" in out.getvalue()
+    assert "Trip successfully saved!" in out.getvalue()
     assert cli.run(["--db", db, "--resume", "missing"], out=io.StringIO()) == 2
 
 
@@ -116,8 +120,8 @@ def test_cli_interactive_reprompts_on_blank_then_approves(tmp_path, monkeypatch)
     out = io.StringIO()
     rc = cli.run(["--db", str(tmp_path / "t.db"), "--today", "2026-11-24", REQ], out=out)
     text = out.getvalue()
-    assert rc == 0 and "Please type a" in text and "Booked (MOCK)" in text
-    assert text.count("# 5-day trip to Goa") == 2          # plan shown once, then the booked summary
+    assert rc == 0 and "Please type a" in text and "Trip successfully saved!" in text
+    assert text.count("# 5-day trip to Goa") == 2          # plan shown once, then the saved summary
 
 
 def test_sensitive_numbers_are_never_stored_or_echoed():

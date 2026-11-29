@@ -169,8 +169,8 @@ def material(case: dict) -> dict:
     if not state.get("itinerary") or not state.get("summary"):
         raise ValueError(f"the test request did not give a finished plan: {state.get('message', '')}")
     records = source_records(run)
-    # the mock booking has a new number every time and is no part of the plan's quality
-    state["summary"] = state["summary"].split("\n## Booking")[0].rstrip()
+    # the note added when a plan is saved is no part of the plan's quality
+    state["summary"] = state["summary"].split("\n## Saved")[0].rstrip()
     if given.get("plant"):
         _plant(state, given["plant"])
     output = {"written_plan": state["summary"][:4000], "notes_to_traveller": (state.get("warnings") or [])[:10]}

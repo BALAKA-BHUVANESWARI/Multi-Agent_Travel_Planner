@@ -41,8 +41,7 @@ class TripState(TypedDict, total=False):
     log: Annotated[list, add_or_reset]        # append-only
     decision: Optional[dict]
     approved: bool
-    booking: Optional[dict]
-    status: str     # new|blocked|needs_info|running|awaiting_approval|booked|cancelled
+    status: str     # new|blocked|needs_info|running|awaiting_approval|saved|cancelled
     message: str
     notice: str                 # one-shot note shown with the next plan presentation
     summary: str

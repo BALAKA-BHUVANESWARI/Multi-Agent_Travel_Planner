@@ -29,7 +29,7 @@ def run(argv: list[str] | None = None, out=sys.stdout) -> int:
     ap.add_argument("--engine", default=None, help="auto | langgraph | runner")
     ap.add_argument("--tools", default=None, help="inprocess | mcp")
     ap.add_argument("--today", default=None, help="override today's date (YYYY-MM-DD), for demos/tests")
-    ap.add_argument("--auto-approve", action="store_true", help="approve without prompting (mock booking)")
+    ap.add_argument("--auto-approve", action="store_true", help="approve and save without prompting")
     ap.add_argument("--json", action="store_true", help="print the final state as JSON")
     ap.add_argument("--resume", metavar="THREAD_ID", help="continue a paused plan from the database")
     ap.add_argument("--log", action="store_true", help="print the agent log")
@@ -39,6 +39,7 @@ def run(argv: list[str] | None = None, out=sys.stdout) -> int:
     args = ap.parse_args(argv)
 
     config.load_env()
+    from app.agents.save_agent import as_saved
     from app.services.chat_service import complete_request
     from app.services.request_parser import parse_request
     from app.graph.deps import Deps
@@ -56,6 +57,7 @@ def run(argv: list[str] | None = None, out=sys.stdout) -> int:
         if state is None:
             say(f"No thread '{args.resume}' in {deps.store.path}")
             return 2
+        state = as_saved(state)
     else:
         text = args.request or _ask("Where would you like to go? ") or ""
         state = planner.start(text)
@@ -72,14 +74,14 @@ def run(argv: list[str] | None = None, out=sys.stdout) -> int:
 
     shown = None
     while state["status"] == "awaiting_approval":
-        if args.auto_approve:                       # the booked summary is printed once, below
+        if args.auto_approve:                       # the saved summary is printed once, below
             action, feedback = "approve", ""
         else:
             if state is not shown:                           # print each plan version once
                 say(state["summary"])
                 say(f"\n[thread {state['thread_id']}]  {state['message']}")
                 shown = state
-            choice = _ask("[a]pprove  [r]equest changes  [c]ancel > ")
+            choice = _ask("[a]pprove and save  [r]equest changes  [c]ancel > ")
             if choice is None:                               # input closed: stay paused
                 say("Paused. Resume later with --resume " + state["thread_id"])
                 break
@@ -101,9 +103,9 @@ def run(argv: list[str] | None = None, out=sys.stdout) -> int:
                 continue
         state = planner.resume(state["thread_id"], {"action": action, "feedback": feedback})
 
-    if state["status"] == "booked":
+    if state["status"] == "saved":
         say(state["summary"])
-        say(f"\nBooked (MOCK): {state['booking']['booking_id']}")
+        say(f"\n{state['message']}")
     elif state["status"] in ("blocked", "needs_info", "cancelled"):
         say(state["message"])
     if args.log:
@@ -112,7 +114,7 @@ def run(argv: list[str] | None = None, out=sys.stdout) -> int:
             say(f"{l['t'][11:23]}  {l['agent']:<10} {l['msg']}")
     if args.json:
         say(json.dumps(state, indent=2, default=str))
-    return 0 if state["status"] in ("booked", "awaiting_approval", "cancelled") else 1
+    return 0 if state["status"] in ("saved", "awaiting_approval", "cancelled") else 1
 
 
 def main() -> None:

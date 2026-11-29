@@ -5,7 +5,6 @@ import { placeName } from "../../services/format.js";
 import Banner from "../common/Banner.jsx";
 import Toolkit from "../toolkit/Toolkit.jsx";
 import AgentLog from "./AgentLog.jsx";
-import BookingCard from "./BookingCard.jsx";
 import BudgetCard from "./BudgetCard.jsx";
 import DayCard from "./DayCard.jsx";
 import DecisionCard from "./DecisionCard.jsx";
@@ -13,12 +12,15 @@ import GoodToKnow from "./GoodToKnow.jsx";
 import GroupFit from "./GroupFit.jsx";
 import MapCard from "./MapCard.jsx";
 import PlaceCards from "./PlaceCards.jsx";
+import SavedCard from "./SavedCard.jsx";
 import TopSights from "./TopSights.jsx";
 import TravelAndHotel from "./TravelAndHotel.jsx";
 import TripSummary from "./TripSummary.jsx";
 import WhereToEat from "./WhereToEat.jsx";
 
-export default function PlanView({ result, onDecide, onRun, onResult, onPickPlace, onSignIn }) {
+export default function PlanView({
+  result, onDecide, onPickPlace, onSignIn, onViewTrips, signedIn, busy, actionError,
+}) {
   const travelMode = result.flight?.selected?.mode || "flight";
   const travelWord = MODE_NAME[travelMode] || "Flight";
   const journeyWarning = result.flight?.selected && result.flight.journey?.warning;
@@ -52,8 +54,10 @@ export default function PlanView({ result, onDecide, onRun, onResult, onPickPlac
           </div>
         </details>
       )}
-      {result.status === "booked" && <BookingCard result={result} onResult={onResult} onRun={onRun} />}
-      {waiting && <DecisionCard approval={result.pending_approval} onDecide={onDecide} />}
+      {result.status === "saved" && (
+        <SavedCard reopened={result.reopened} signedIn={signedIn} onViewTrips={onViewTrips} />
+      )}
+      {waiting && <DecisionCard result={result} onDecide={onDecide} busy={busy} error={actionError} />}
       <Toolkit thread={result.thread_id} onSignIn={onSignIn} />
       <AgentLog log={result.log} metrics={result.metrics} />
     </>

@@ -19,14 +19,13 @@ flowchart TD
     P --> AP{{Human Approval<br/>interrupt}}
     AP -- changes, revisions < 2 --> SUP
     AP -- not understood --> P
-    AP -- approved --> BK[Book mock, idempotent]
-    BK --> WR[Writer]
+    AP -- approved --> SV[Save trip]
+    SV --> WR[Writer]
     WR --> E
 ```
 
 Around the graph, in `services/trip_service.py` and not in the graph: accounts and sessions, saved preferences, trip ownership,
-rate limits and booking cancellation. A cancellation happens after the graph has ended, so it is stored on the
-booking record and laid over the finished state when it is read; both engines behave the same. Destination
+and rate limits. Destination
 suggestions are a tool (`recommend_destinations`) that intake calls when no destination is named and `present`
 calls for alternatives.
 
@@ -70,7 +69,7 @@ writes never conflict. Only `log` and `warnings` are append-only (reducers). Nod
 
 | Key | Written by |
 |---|---|
-| `guardrail`, `status`, `message` | guardrail, intake, present, book |
+| `guardrail`, `status`, `message` | guardrail, intake, present, save |
 | `constraints` | intake, approval (feedback) |
 | `strategy`, `retries`, `fanout`, `replan_reason` | supervisor, budget, critic, approval |
 | `flight`, `hotel`, `weather`, `activities` | one worker each |
@@ -78,7 +77,6 @@ writes never conflict. Only `log` and `warnings` are append-only (reducers). Nod
 | `budget_report` | budget |
 | `critic_issues` | critic |
 | `revisions`, `decision`, `approved`, `food_boost`, `notice`, `pending_approval` | present, approval |
-| `booking` | book |
 | `summary` | present (template), writer (final) |
 
 ## Control flow
@@ -110,8 +108,11 @@ writes never conflict. Only `log` and `warnings` are append-only (reducers). Nod
 
   If the new total is over budget, the budget loop then lowers the price level and searches travel, hotel and
   activities again.
-* **Booking.** The key is a hash of thread, destination, dates, travelers and total. A second approve (double
-  click, retry, restart) finds the stored booking and returns it; the tool is not called again.
+* **Saving.** Approving runs the Save step: the trip's status becomes `saved` and the engine stores it. No tool is
+  called and nothing is booked or paid for. A second approve (double click, retry, restart) finds the trip already
+  saved and returns it unchanged. A signed-in traveller's "My Trips" is kept by the server; a guest's list of saved
+  trips is kept in their browser, and the plans themselves stay on the server. Trips approved by an earlier version,
+  which made a mock booking, are shown as saved.
 
 ## Resilience
 

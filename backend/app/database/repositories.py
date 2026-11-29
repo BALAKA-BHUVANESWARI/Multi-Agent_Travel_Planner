@@ -1,5 +1,5 @@
-"""Reading and writing the database: saved trips (resume by thread_id), bookings (safe to repeat), the AI reply
-cache, daily call counters and the toolkit's records."""
+"""Reading and writing the database: saved trips (resume by thread_id), the AI reply cache, daily call counters and
+the toolkit's records."""
 from __future__ import annotations
 
 import json
@@ -43,36 +43,6 @@ class Store:
     def list_threads(self) -> list[str]:
         with self._lock:
             return [r[0] for r in self._conn.execute("SELECT thread_id FROM checkpoints ORDER BY updated DESC")]
-
-    # -- bookings (idempotent)
-    def get_booking(self, key: str) -> dict | None:
-        with self._lock:
-            row = self._conn.execute("SELECT booking FROM bookings WHERE idempotency_key=?", (key,)).fetchone()
-        return json.loads(row[0]) if row else None
-
-    def save_booking(self, key: str, thread_id: str, booking: dict) -> dict:
-        """Insert-if-absent; always returns the stored booking (first writer wins)."""
-        with self._lock:
-            self._conn.execute("INSERT OR IGNORE INTO bookings VALUES(?,?,?,?)",
-                               (key, thread_id, json.dumps(booking), now_iso()))
-            self._conn.commit()
-        return self.get_booking(key)  # type: ignore[return-value]
-
-    def add_cancellation(self, key: str, cancellation: dict) -> dict:
-        """Attach a cancellation to a booking (first writer wins); returns the stored booking."""
-        with self._lock:
-            booking = self.get_booking(key)
-            if booking is None:
-                raise KeyError(key)
-            if not booking.get("cancellation"):
-                booking = {**booking, "cancellation": cancellation, "status": cancellation["status"]}
-                self._conn.execute("UPDATE bookings SET booking=? WHERE idempotency_key=?", (json.dumps(booking), key))
-                self._conn.commit()
-        return booking
-
-    def booking_count(self) -> int:
-        with self._lock:
-            return self._conn.execute("SELECT COUNT(*) FROM bookings").fetchone()[0]
 
     # -- a trip's own records (documents, expenses)
     def list_items(self, thread_id: str, kind: str) -> list[dict]:

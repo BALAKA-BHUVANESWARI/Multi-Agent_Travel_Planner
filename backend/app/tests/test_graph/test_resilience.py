@@ -53,7 +53,7 @@ def test_tool_outage_yields_partial_plan_with_warnings(make):
     assert any(i["code"] == "partial_plan" for i in s["critic_issues"])
     assert s["itinerary"]["days"] and "Not available" in s["summary"]
     assert s["flight"]["selected"]                              # the other agents still delivered
-    assert p.resume(s["thread_id"], {"action": "approve"})["status"] == "booked"
+    assert p.resume(s["thread_id"], {"action": "approve"})["status"] == "saved"
 
 
 @pytest.mark.parametrize("tool", ["search_flights", "get_weather", "search_places"])
@@ -88,17 +88,6 @@ def test_non_retryable_errors_are_not_retried():
     assert len(calls) == 1
 
 
-def test_booking_failure_keeps_plan_awaiting_approval(make):
-    tools = InProcessClient(failures={"book_trip": -1})
-    p = make(tools=tools)
-    s = p.start(REQ)
-    s2 = p.resume(s["thread_id"], {"action": "approve"})
-    assert s2["status"] == "awaiting_approval" and not s2.get("booking")
-    assert any("Booking failed" in w for w in s2["warnings"]) and p.deps.store.booking_count() == 0
-    tools.failures.clear()                                     # service recovers
-    assert p.resume(s["thread_id"], {"action": "approve"})["status"] == "booked"
-
-
 def test_paused_run_resumes_after_restart(tmp_path):
     db = str(tmp_path / "trips.db")
 
@@ -115,10 +104,9 @@ def test_paused_run_resumes_after_restart(tmp_path):
     paused = p2.get(tid)
     assert paused["status"] == "awaiting_approval" and paused["itinerary"] == s["itinerary"]
     done = p2.resume(tid, {"action": "approve"})
-    assert done["status"] == "booked"
-    p3 = planner()
-    assert p3.resume(tid, {"action": "approve"})["booking"]["booking_id"] == done["booking"]["booking_id"]
-    assert p3.deps.store.booking_count() == 1
+    assert done["status"] == "saved"
+    p3 = planner()                                             # the saved trip is still there after another restart
+    assert p3.get(tid)["status"] == "saved" and p3.resume(tid, {"action": "approve"}) == p3.get(tid)
 
 
 def test_resume_on_non_waiting_thread_raises(make):

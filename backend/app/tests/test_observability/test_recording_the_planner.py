@@ -39,16 +39,16 @@ def spans(svc, type_=None, name=None):
             if (type_ is None or s["type"] == type_) and (name is None or s["name"] == name)]
 
 
-def test_a_plan_and_its_booking_are_recorded_step_by_step(make):
+def test_a_plan_and_its_approval_are_recorded_step_by_step(make):
     svc = service(make)
     state = svc.plan(GOA)
-    booked = svc.approve(state["thread_id"], {"action": "approve"})
-    assert booked["status"] == "booked"
+    saved = svc.approve(state["thread_id"], {"action": "approve"})
+    assert saved["status"] == "saved"
     approve, plan = svc.recorder.store.runs()
     assert (plan["kind"], approve["kind"]) == ("plan", "approve")
     assert plan["thread_id"] == approve["thread_id"] == state["thread_id"]
     assert plan["attrs"]["outcome"] == "awaiting_approval" and plan["attrs"]["days"] == 5
-    assert approve["attrs"]["outcome"] == "booked" and approve["attrs"]["action"] == "approve"
+    assert approve["attrs"]["outcome"] == "saved" and approve["attrs"]["action"] == "approve"
     assert sum(plan["attrs"]["activity_sources"].values()) > 0
     steps = svc.recorder.store.spans(plan["id"])
     agents = {s["name"]: s for s in steps if s["type"] == "agent"}
@@ -63,10 +63,10 @@ def test_a_plan_and_its_booking_are_recorded_step_by_step(make):
 
 
 def _without_run_ids(value):
-    """A result without what differs between any two runs: the trip id, booking ids and times."""
+    """A result without what differs between any two runs: the trip id and times."""
     if isinstance(value, dict):
         return {k: _without_run_ids(v) for k, v in value.items()
-                if k not in ("metrics", "t", "thread_id", "booking_id", "idempotency_key", "created_at", "booked_at")}
+                if k not in ("metrics", "t", "thread_id", "created_at")}
     if isinstance(value, list):
         return [_without_run_ids(v) for v in value]
     return value
@@ -77,11 +77,9 @@ def test_planning_is_the_same_with_and_without_records(make):
     for rec in (None, recorder(details=True)):
         svc = PlannerService(make(), require_auth=False, recorder=rec)
         state = svc.plan(GOA)
-        booked = svc.approve(state["thread_id"], {"action": "approve"})
-        text = json.dumps(_without_run_ids([state, booked]), sort_keys=True, default=str)
-        for value in (state["thread_id"], booked["booking"]["booking_id"]):
-            text = text.replace(value, "ID")
-        results.append(text)
+        saved = svc.approve(state["thread_id"], {"action": "approve"})
+        text = json.dumps(_without_run_ids([state, saved]), sort_keys=True, default=str)
+        results.append(text.replace(state["thread_id"], "ID"))
     assert results[0] == results[1]
 
 

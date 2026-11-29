@@ -111,7 +111,7 @@ def expenses_view(trip: Trip, deps) -> dict:
     return {"destination": trip.destination, "entries": entries, "categories": list(expenses.CATEGORIES),
             "labels": expenses.LABELS, "today": deps.today.isoformat(), "csv": export_service.to_csv(entries),
             "summary": expenses.summary(trip.state["budget_report"], trip.constraints, entries, deps.today,
-                                        trip.home, cancelled=status in ("cancelled", "booking_cancelled"))}
+                                        trip.home, cancelled=status == "cancelled")}
 
 
 # ---------------------------------------------------------------- changes

@@ -86,12 +86,12 @@ entry, website, stated hours), and the plan says so. Tool: `search_dining`.
 | Alternative destinations | Every plan lists up to 3 other places for the same dates and group, with estimated totals compared like for like. |
 | Conversational changes | "make it 4 days", "add 1 person", "move it to January", "go by train", "change flight to train", "a cheaper hotel", "a cheaper flight", "change destination to Jaipur", "skip water sports", plus budget, cheaper, more food and relaxed pace. A change searches again only for what it affects. A change that is not possible is explained and does not use up a revision (limit: 2). Rules only, so unusual phrasing may not be understood. |
 | Group preferences | Open "Planning for a group?" and give each person's likes and things to avoid. Activities take turns between people, places everyone wants to avoid are dropped, and "Group fit" shows how each person is served. A place only some want to avoid can still appear, and is listed. |
-| Accounts and memory | Optional local accounts. A signed-in traveller gets "My trips" and saved defaults (home city, interests, travel mode, pace), learned from approved bookings or edited by hand. They only fill what a request does not say, and the plan says when they were used. The budget is never remembered. |
-| Booking cancellation | Two steps: see the refund, then confirm. Booking, cancellation and the refund policy are all **mock**. |
+| Accounts and memory | Optional local accounts. A signed-in traveller gets "My trips" and saved defaults (home city, interests, travel mode, pace), learned from saved trips or edited by hand. They only fill what a request does not say, and the plan says when they were used. The budget is never remembered. |
+| Approve & Save Trip | "Approve & Save Trip" first shows a summary: destination, travel dates, number of travellers, hotel, transport and the estimated total against the budget. Only "Yes, approve & save" saves the trip, and the page confirms it: no bookings or payments have been made. A signed-in traveller finds it in their account under "My Trips". A guest's list is kept in that browser only, so it is not on other devices and is lost if the browser's data is cleared; the plan stays on the server. |
 | API rate limits | Per signed-in user or client address: 10 plans a minute and 200 a day, 30 actions a minute, 8 sign-in tries a minute. Over the limit returns HTTP 429 with `Retry-After`. |
 | Interactive map | Leaflet with an OpenFreeMap vector map: black names in English where the map data has one, town and district names highlighted. One day shows numbered, highlighted stop names and a blue road route in visiting order, with distance and driving time from the free OSRM demo server (driving only, no live traffic; light non-commercial use, at most one request a second). Only the sights' positions are sent. If routing fails, a dashed line shows the order; if the vector map fails, the standard OpenStreetMap map is used. Needs internet access. Positions are approximate; stops with no fixed location and hotels are not plotted. |
 
-Endpoints: `POST /api/v1/booking/{thread_id}/cancel` (`{"confirm": true}`), `POST /api/v1/auth/register|login|logout`,
+Endpoints: `POST /api/v1/approve/{thread_id}` (`{"action": "approve"}` saves the trip), `POST /api/v1/auth/register|login|logout`,
 `GET|DELETE /api/v1/me`, `PUT|DELETE /api/v1/me/memory`, `GET /api/v1/trips`. `POST /api/v1/plan` also accepts
 `"group": [{"name": "Asha", "likes": ["history"], "avoid": ["nightlife"]}]`. Signed-in calls send
 `Authorization: Bearer <token>`.
@@ -179,12 +179,12 @@ The **Chat** button (bottom right) opens a chat that uses the same planner as th
   budget, way of travelling) it asks, and your short reply is added to the earlier request. "start over" drops it.
 * **Change:** "make it cheaper", "make it 4 days", "add 1 person", "go by train". These use the same change rules and
   the same limit of 2 changes as the page.
-* **Ask:** cost, travel, hotel, weather, food, warnings, booking status or "show day 2" are answered by rules from the
+* **Ask:** cost, travel, hotel, weather, food, warnings, whether it is saved or "show day 2" are answered by rules from the
   saved plan. Only a question no rule covers goes to an AI model (Groq, then Gemini, then Ollama). It is given the plan
   but no group names or saved preferences, and its answer is marked as an AI answer. It can be wrong.
   A question about the destination goes to its travel guide first ([below](#answers-from-travel-guides)).
-* **Never from the chat:** approving, booking and cancelling. Those are only the buttons, so a misheard word cannot
-  book anything. Visa and entry questions and emergency questions get fixed replies without any AI model: the app
+* **Never from the chat:** approving, saving and cancelling. Those are only the buttons, so a misheard word cannot
+  do any of them. Visa and entry questions and emergency questions get fixed replies without any AI model: the app
   never says whether a visa is needed, and emergency numbers come only from "Emergency help".
 * **Voice:** press **Speak**, then **Stop** (at most one minute). The recording goes to Groq's Whisper model, the
   words appear in the text box, and nothing is sent until you press **Send**. It needs `GROQ_API_KEY`, works in
@@ -210,7 +210,7 @@ above.)
 * **How it works:** with a reply about your plan, the app hands the page a small note of what was asked and answered.
   The page sends the last few, at most three, with your next message. The app uses them for that one reply and does
   not save them. A reload, signing in or out, or a new plan starts afresh, and so does any other kind of reply: a
-  change, a booking question, a visa question or an emergency.
+  change, a request to approve, a visa question or an emergency.
 * **Without AI:** rules handle moving between days ("next one", "go back one", "the third day", "will it rain that
   day?") and a bare price question after the hotel or the travel ("how much is it?"). Only the wordings the rules
   know work. "And tomorrow?" and "then?" are left unanswered because they are unclear.
@@ -224,7 +224,7 @@ above.)
   with "it" or "those" ("is it near the beach?" after the hotel) is not looked up in the guide, which knows nothing
   of your plan; a **Check the travel guide** button is offered instead. The rules for telling these apart are simple,
   and can pick the wrong one.
-* **What earlier messages can never do:** change the plan, plan a new trip, approve, book or cancel. Those are read
+* **What earlier messages can never do:** change the plan, plan a new trip, approve, save or cancel. Those are read
   from the new message alone. They are also never treated as facts: an AI answer is still checked against the plan or
   the guide only.
 * **Not trusted:** the app checks what the page sends back as it checks a new message. It keeps at most three
@@ -337,7 +337,6 @@ replaced. The warning is worked out again every time the day plan is rebuilt.
 | Nearby ideas | OpenStreetMap via Overpass (ODbL). **No prices exist, so these never enter the itinerary or budget** | "no prices" |
 | Flights and hotels (live) | **Google Flights / Google Hotels** pages read through **Tavily Extract** (needs `TAVILY_API_KEY`); hotel dollars converted with **Frankfurter** (ECB rates). See "Live flight and hotel prices" | "live" badge, source and fetch time |
 | Flights, trains and hotels (fallback, and trains/buses/cars/bikes always) | **Synthetic estimator** (great-circle distance, season, country price level; no free real API exists). Under 300 km it prices a train/bus instead of a flight; international trips get higher per-km fares, long-haul (> 9,000 km) gets one-stop options only. Hotels scale with the country's price level and city size | "estimated" everywhere |
-| Booking | Mock tool with an idempotency key; nothing is purchased | "MOCK" everywhere |
 
 Free-tier limits change often: check each provider's console. The router has a per-run token ceiling and a
 per-provider daily call counter (`backend/app/core/config.py`) so you never hit a limit unexpectedly.
@@ -360,7 +359,7 @@ On Windows, double-click `scripts\run_tests.bat` for the tests and `scripts\run_
 
 ## Records for the evaluation dashboard
 
-Each plan, approval, chat message, voice recording, destination search, photo lookup and booking cancellation is
+Each plan, approval, chat message, voice recording, destination search and photo lookup is
 recorded in `.runtime/observability.db`, on this computer only. A record holds the steps of the request as a tree:
 agents, tool calls (with each retry), data lookups (found, empty, error, timeout, skipped or cached), AI calls
 (provider, model, retries, fallback, tokens as reported by the provider or estimated), safety decisions and the
@@ -408,7 +407,7 @@ was recorded. The one thing it saves is your own mark on a flagged fact check. L
 
 | Tab | What it shows |
 | --- | --- |
-| Overview | requests by result, median / p90 / slowest time of a full plan, replans, changes, mock bookings, failed steps, today's use of the app's own daily limits, and the latest offline test scores |
+| Overview | requests by result, median / p90 / slowest time of a full plan, replans, changes, saved trips, failed steps, today's use of the app's own daily limits, and the latest offline test scores |
 | Agents | runs, success rate, times, retries and errors of each agent, with the tool calls, AI calls and lookups made inside it |
 | AI models | every call (job, provider, model, time, result and error code, retries, backup provider, saved answer, tokens), with totals by job and by model; chat and voice included |
 | Traces | one request as a timeline, parallel agents side by side, with linked requests (changes, approval, chat) |
@@ -451,7 +450,7 @@ runs and 30 live and voice runs).
 | Chat follow-ups | `python evals/run_followup_eval.py` ([details](#follow-up-questions-in-the-chat)) | nothing; `--ai` uses an AI key |
 
 **Offline.** The 23 planning requests (planner against a single-agent baseline), `reading_cases.json` (exact start
-dates and other phrasings) and `chat_cases.json` (answers, fixed replies, and that the chat never books). A
+dates and other phrasings) and `chat_cases.json` (answers, fixed replies, and that the chat never approves or saves a trip). A
 **known gap** is something the planner is known to get wrong: it is listed, not counted in the pass rates, and
 reported when it starts passing. No gaps are listed at the moment. The tab keeps a history and says which cases
 changed since the run before.
@@ -553,7 +552,7 @@ existed were not checked.
   verification or password reset, and the app does not provide HTTPS. Add HTTPS before putting it online. Guest
   trips can be opened by anyone who has the trip id. A trip planned as a guest and then approved while signed in is
   added to that account.
-- Deleting an account removes the user, sessions, saved preferences, saved trips, mock booking records and the
+- Deleting an account removes the user, sessions, saved preferences, saved trips and the
   account's dashboard records. It does not clear cached AI-model replies or the local trace log.
 - Rate-limit counts are kept in memory: they reset on restart and are not shared between server processes.
 - Suggestion tags, best months and map positions of curated landmarks are rough, hand-entered guidance.
@@ -571,7 +570,7 @@ existed were not checked.
 * For the five curated places, the optional "also nearby" ideas from OpenStreetMap are fetched at the same time as the guide text and waited for at most 4 s. A later answer is kept for 30 days; an empty or failed search is not repeated for 2 minutes.
 * Speed test: `python evals/run_speed_test.py` (from `backend/`) plans 6 trips with real outside data, an empty cache and a throwaway database, with live prices off, and reports the waiting time and how each lookup ended. Results go to `.runtime/evals/speed/`. Free services vary with the time of day, so one run is only a snapshot.
 * Open-Meteo is for non-commercial use; keep the attribution.
-* The mock booking cannot be undone or modified because nothing real happens.
+* The app does not book anything or take payments. A saved trip cannot yet be changed or removed from "My Trips".
 
 * Trip toolkit: emergency numbers can change, so the checked date is shown; most come from Wikipedia and only a few
   countries were also checked against government pages. Nearby places depend on what OpenStreetMap volunteers have

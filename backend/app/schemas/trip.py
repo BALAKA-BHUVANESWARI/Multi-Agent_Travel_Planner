@@ -1,4 +1,4 @@
-"""The trip itself: places, what the traveller asked for, suggestions and bookings."""
+"""The trip itself: places, what the traveller asked for and suggestions."""
 from typing import NotRequired, TypedDict
 
 
@@ -48,12 +48,3 @@ class Suggestion(TypedDict):
     estimate_comfortable: int
     travel_mode: str
     estimated: bool
-
-
-class Booking(TypedDict):
-    """Always a mock: nothing is purchased."""
-    booking_id: str
-    idempotency_key: str
-    status: str
-    summary: dict
-    cancellation: NotRequired[dict]

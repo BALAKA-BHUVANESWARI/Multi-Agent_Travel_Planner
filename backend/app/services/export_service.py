@@ -130,8 +130,8 @@ def render_summary(state: dict) -> str:
                  "food.")
     else:
         L.append(f"\n{heading} and hotel prices are synthetic ESTIMATES, not live fares.")
-    if state.get("booking"):
-        L.append(f"\n## Booking\n{state['booking']['booking_id']}: {state['booking']['status']}")
+    if state.get("status") == "saved":
+        L.append("\n## Saved\nApproved and saved. No bookings or payments have been made.")
     return "\n".join(L)
 
 

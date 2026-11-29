@@ -96,7 +96,7 @@ export default function PreferencesPanel({ onDeleted, onClose }) {
           </div>
           <label style={{ display: "block", margin: "8px 0" }}>
             <input type="checkbox" id="mRemember" checked={form.remember}
-              onChange={(e) => set("remember", e.target.checked)} /> Use these, and learn from trips I book
+              onChange={(e) => set("remember", e.target.checked)} /> Use these, and learn from trips I save
           </label>
           <div className="row">
             <button className="primary" id="mSave" onClick={save}>Save</button>

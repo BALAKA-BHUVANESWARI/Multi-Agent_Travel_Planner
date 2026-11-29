@@ -6,7 +6,9 @@ import PlaceCheck from "./PlaceCheck.jsx";
 import PlanView from "./PlanView.jsx";
 import TravelChoices from "./TravelChoices.jsx";
 
-export default function PlanResult({ result, lastRequest, onPlan, onDecide, onRun, onResult, onSignIn }) {
+export default function PlanResult({
+  result, lastRequest, onPlan, onDecide, onSignIn, onViewTrips, signedIn, busy, actionError,
+}) {
   const pickPlace = (baseRequest) => (name) => {
     onPlan(withDestination(baseRequest, name), result.group);
   };
@@ -36,7 +38,7 @@ export default function PlanResult({ result, lastRequest, onPlan, onDecide, onRu
     return null;
   }
   return (
-    <PlanView result={result} onDecide={onDecide} onRun={onRun} onResult={onResult} onSignIn={onSignIn}
-      onPickPlace={pickPlace(requestFor(result.constraints))} />
+    <PlanView result={result} onDecide={onDecide} onSignIn={onSignIn} onViewTrips={onViewTrips} signedIn={signedIn}
+      onPickPlace={pickPlace(requestFor(result.constraints))} busy={busy} actionError={actionError} />
   );
 }

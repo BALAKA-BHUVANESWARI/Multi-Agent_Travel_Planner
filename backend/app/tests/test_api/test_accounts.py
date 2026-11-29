@@ -1,4 +1,4 @@
-"""Accounts, saved preferences, trip ownership, booking cancellation and API rate limits."""
+"""Accounts, saved preferences, trip ownership, saved trips and API rate limits."""
 import json
 import threading
 import urllib.error
@@ -11,8 +11,6 @@ from app.core.rate_limit import RateLimited, RateLimiter
 from app.database.repositories import Store
 from app.services.account_service import SESSION_SECONDS, Accounts
 from app.services.trip_service import ApiError, PlannerService
-from app.tools.booking_tools import cancellation_terms
-from app.tools.client import InProcessClient
 
 REQ = "Plan a 5 day trip to Goa from Delhi in December, budget 3 lakh for 2, love beaches"
 PW = "correct-horse-battery"
@@ -80,7 +78,6 @@ def test_trips_belong_to_their_owner(service):
     for token in (other, None):
         assert status_of(lambda: service.get(tid, token=token)) == 404
         assert status_of(lambda: service.approve(tid, {"action": "approve"}, token=token)) == 404
-        assert status_of(lambda: service.cancel_booking(tid, {"confirm": True}, token=token)) == 404
     assert service.get(tid, token=mine)["thread_id"] == tid
 
 
@@ -104,7 +101,7 @@ def test_delete_account_removes_its_data(service):
 
 
 # --------------------------------------------------------------------- memory
-def test_booking_teaches_preferences_and_the_next_plan_uses_them(service):
+def test_saving_a_trip_teaches_preferences_and_the_next_plan_uses_them(service):
     token = signup(service)
     first = service.plan(REQ, token=token)
     service.approve(first["thread_id"], {"action": "approve"}, token=token)
@@ -140,46 +137,33 @@ def test_memory_is_validated(service):
     assert status_of(lambda: service.account("PUT", "me/memory", {"home_city": "<script>"}, token=token)) == 422
 
 
-# --------------------------------------------------------------- cancellation
-def booked(service):
-    s = service.plan(REQ)
-    return service.approve(s["thread_id"], {"action": "approve"})
+# ---------------------------------------------------------------- saved trips
+def test_an_approved_trip_is_listed_as_saved_in_my_trips(service):
+    token = signup(service)
+    tid = service.plan(REQ, token=token)["thread_id"]
+    assert service.account("GET", "trips", token=token)["trips"][0]["status"] == "awaiting_approval"
+    done = service.approve(tid, {"action": "approve"}, token=token)
+    assert done["status"] == "saved"
+    (trip,) = service.account("GET", "trips", token=token)["trips"]
+    assert (trip["thread_id"], trip["status"], trip["destination"]) == (tid, "saved", "Goa")
+    assert "booking_id" not in trip
+    assert service.get(tid, token=token)["status"] == "saved"             # "Open" in My Trips
 
 
-def test_cancellation_previews_then_cancels_once(service):
-    tools = service.planner.deps.tools
-    tid = booked(service)["thread_id"]
-    preview = service.cancel_booking(tid, {})
-    assert preview["status"] == "confirm_cancellation" and preview["terms"]["refund_pct"] == 100
-    assert service.get(tid)["status"] == "booked" and tools.call_count("cancel_booking") == 0
-    done = service.cancel_booking(tid, {"confirm": True})
-    again = service.cancel_booking(tid, {"confirm": True})
-    assert done["status"] == again["status"] == "booking_cancelled"
-    assert done["booking"]["cancellation"] == again["booking"]["cancellation"]
-    assert tools.call_count("cancel_booking") == 1 and service.get(tid)["status"] == "booking_cancelled"
-    assert service.approve(tid, {"action": "approve"})["status"] == "booking_cancelled"
-
-
-@pytest.mark.parametrize("confirm", ["true", 1, False, None])
-def test_only_a_real_true_confirms(service, confirm):
-    tid = booked(service)["thread_id"]
-    assert service.cancel_booking(tid, {"confirm": confirm})["status"] == "confirm_cancellation"
-
-
-def test_nothing_to_cancel_and_failed_cancellation(make, tmp_path):
-    service = PlannerService(make(tools=InProcessClient(failures={"cancel_booking": -1}),
-                                  db=str(tmp_path / "c.db")), require_auth=False)
-    waiting = service.plan(REQ)["thread_id"]
-    assert status_of(lambda: service.cancel_booking(waiting, {"confirm": True})) == 409
-    tid = booked(service)["thread_id"]
-    assert status_of(lambda: service.cancel_booking(tid, {"confirm": True})) == 502
-    assert service.get(tid)["status"] == "booked"
-
-
-@pytest.mark.parametrize("today,pct", [("2026-12-01", 100), ("2026-12-03", 100), ("2026-12-04", 50),
-                                       ("2026-12-08", 50), ("2026-12-09", 0), ("2026-12-12", 0)])
-def test_mock_refund_steps(today, pct):
-    assert cancellation_terms("2026-12-10", today, 1000)["refund_pct"] == pct
+def test_a_trip_approved_with_the_old_mock_booking_reads_as_saved(service):
+    token = signup(service)
+    tid = service.plan(REQ, token=token)["thread_id"]
+    store = service.planner.deps.store
+    old = store.load_state(tid)
+    old.update(status="booked", booking={"booking_id": "MOCK-0123ABCD", "status": "confirmed (MOCK)"},
+               message="Booked", summary="# Plan\n\n## Booking\nMOCK-0123ABCD: confirmed (MOCK)")
+    store.save_state(tid, old)
+    service.accounts.record_trip(service.accounts.user_for(token)["id"], tid, {"status": "booked"})
+    assert service.account("GET", "trips", token=token)["trips"][0]["status"] == "saved"
+    for shown in (service.get(tid, token=token), service.approve(tid, {"action": "approve"}, token=token)):
+        assert shown["status"] == "saved" and "booking" not in shown and "MOCK" not in shown["summary"]
+        assert "No bookings or payments have been made." in shown["message"]
+    assert store.load_state(tid) == old                                     # only what is shown changes
 
 
 # ---------------------------------------------------------------- rate limits
@@ -233,10 +217,8 @@ def test_new_routes_over_the_dev_server(make, tmp_path):
         code, plan, _ = call("POST", "plan", {"request": REQ, "group": [{"name": "A", "likes": ["beaches"]}]}, token)
         assert code == 200 and plan["group_report"][0]["name"] == "A"
         tid = plan["thread_id"]
-        assert call("POST", f"approve/{tid}", {"action": "approve"}, token)[1]["status"] == "booked"
-        assert call("POST", f"booking/{tid}/cancel", {}, token)[1]["status"] == "confirm_cancellation"
-        assert call("POST", f"booking/{tid}/cancel", {"confirm": True}, token)[1]["status"] == "booking_cancelled"
-        assert call("GET", "trips", token=token)[1]["trips"][0]["status"] == "booking_cancelled"
+        assert call("POST", f"approve/{tid}", {"action": "approve"}, token)[1]["status"] == "saved"
+        assert call("GET", "trips", token=token)[1]["trips"][0]["status"] == "saved"
         code, _, headers = call("POST", "plan", {"request": REQ}, token)
         assert code == 429 and int(headers["Retry-After"]) > 0
         assert call("DELETE", "me/memory", token=token)[1]["memory"] == {"remember": False}

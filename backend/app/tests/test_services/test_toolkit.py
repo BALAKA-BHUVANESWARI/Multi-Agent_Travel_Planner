@@ -652,12 +652,12 @@ def test_expenses_add_compare_delete(service):
     assert after["entries"] == [] and after["summary"]["total"]["actual"] == 0
 
 
-def test_expenses_still_work_after_booking_and_cancelling(service):
+@pytest.mark.parametrize("action,said_cancelled", [("approve", False), ("cancel", True)])
+def test_expenses_still_work_after_saving_or_cancelling(service, action, said_cancelled):
     tid = new_trip(service)["thread_id"]
-    service.approve(tid, {"action": "approve"})
-    service.cancel_booking(tid, {"confirm": True})
+    service.approve(tid, {"action": action})
     out = service.trip_tool("GET", tid, "expenses")
-    assert "cancelled" in out["summary"]["insights"][0]
+    assert any("cancelled" in line for line in out["summary"]["insights"]) is said_cancelled
 
 
 def test_deleting_an_account_deletes_its_trip_records(service):

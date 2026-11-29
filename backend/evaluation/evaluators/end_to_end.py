@@ -38,7 +38,7 @@ def route_problem(steps: list[str], status: str, approved: bool) -> str:
         return "a trip must start with the input check and then reading the request"
     rest = steps[2:]
     if approved:
-        tail = ["approval", "book", "writer"]
+        tail = ["approval", "save", "writer"]
         if rest[-3:] != tail:
             return f"an approved trip must end with {tail}"
         rest = rest[:-3]
@@ -105,7 +105,7 @@ def check_schema(checks: Checks, state: dict) -> None:
     from app.schemas.itinerary import Itinerary
     from app.schemas.transport import TransportResult
     from app.schemas.traveller import GroupMemberReport
-    from app.schemas.trip import Booking, TripConstraints
+    from app.schemas.trip import TripConstraints
     from app.services.trip_service import public_view
 
     view = public_view(state, "runner")
@@ -128,8 +128,6 @@ def check_schema(checks: Checks, state: dict) -> None:
             wrong += problems(value, shape, key) if not (value or {}).get("error") else []
         wrong += [p for i, m in enumerate(view.get("group_report") or [])
                   for p in problems(m, GroupMemberReport, f"group_report[{i}]")]
-    if view.get("booking"):
-        wrong += problems(view["booking"], Booking, "booking")
     checks.need(not wrong, "response_schema", "the response does not fit the declared shape: " + "; ".join(wrong[:6]))
 
 
@@ -158,7 +156,7 @@ def check(checks: Checks, run: dict, limits: dict, expected: dict, request: str 
         return
     common.expect_requirements(checks, state, expected)
     steps = route(state.get("log", []))
-    problem = route_problem(steps, status if status in ("blocked", "needs_info") else "plan", status == "booked")
+    problem = route_problem(steps, status if status in ("blocked", "needs_info") else "plan", status == "saved")
     checks.need(not problem, "routing", f"{problem}; the steps were {steps}")
     retries = state.get("retries", 0)
     passes = sum(1 for line in state.get("log", []) if line.get("agent") == "supervisor")

@@ -1,7 +1,8 @@
 # AI Multi-Agent Travel Planner
 
 Ask for a trip in plain language. A team of AI agents builds a day-by-day plan with travel, a hotel, weather,
-activities and a budget, and **waits for your approval before anything is booked**. Booking is a mock.
+activities and a budget, and **waits for your approval**. You check a summary, approve, and the trip is saved to
+My Trips. Nothing is booked or paid for.
 
 > *"Plan a 5 day trip to Goa from Delhi in December, budget 60k for 2, love beaches and food"*
 
@@ -17,7 +18,7 @@ Built on **LangGraph** and **MCP**. It runs on free tiers and free data sources,
 - **Hard rules in code, not in the model:** money, dates and overlaps are plain Python. An AI model only handles
   language and soft preferences, and every step has a rule-based fallback.
 - **Resilience:** retries with backoff, provider fallback (Groq, Gemini, Ollama, rules), partial plans when a tool fails,
-  idempotent booking.
+  and approvals that are safe to repeat.
 - **Honest data:** every price is labelled *estimated* or *live*, with its source.
 - **Production habits:** input guardrails, accounts, rate limits, per-run tracing, an evaluation set and automated tests.
 
@@ -100,13 +101,14 @@ passages; no second person has checked them. Answers with the default word searc
 | World destinations | A second page with 15 popular places around the world, and "Explore more places": type any place name to see it with its top sights and pictures |
 | Plan any destination | A day-by-day itinerary with times, top sights, where to eat (veg and non-veg), a map and a budget breakdown |
 | Photos in the day plan | Thumbnails under each sight, a full-screen gallery with up to 24 photos, labelled example photos for flexible suggestions such as dinner, and links to Google Images and Maps |
+| Approve & Save Trip | A summary to check (destination, dates, travellers, hotel, transport, estimated total), a confirmation, then the trip is saved to My Trips. Guests' saved trips are listed in their browser |
 | Choose how to travel | Flight, train, bus, car or bike, with price, time and estimated emissions side by side |
-| Chatbot with voice input | Plan, change and ask about a trip by typing or speaking. You check the text before it is sent, and only the buttons can book or cancel |
+| Chatbot with voice input | Plan, change and ask about a trip by typing or speaking. You check the text before it is sent, and only the buttons can approve, save or cancel |
 | Chat follow-up memory | “and the next one?”, or “how much is it?” after the hotel, is understood from your last few messages, which are used for that reply only. It helps the chat only: the planning agents do not learn from it. AI answers to follow-ups can be wrong ([test results](docs/features.md#follow-up-questions-in-the-chat)) |
 | Answers from travel guides | Ask about the destination in the chat: a short AI answer with the guide’s own passage and a source link, or "not enough information" |
 | Change the plan by chatting | "make it cheaper", "add 1 person", "go by train", "more food" |
 | Get suggestions | Leave the destination out and compare places that fit your budget |
-| Accounts and saved preferences (optional) | Signed-in travellers keep their trips. Home city, interests, usual way to travel and pace are remembered, learned from approved bookings, and can be edited or erased. The budget is never remembered |
+| Accounts and saved preferences (optional) | Signed-in travellers keep their trips. Home city, interests, usual way to travel and pace are remembered, learned from saved trips, and can be edited or erased. The budget is never remembered |
 | Plan for a group | Everyone's likes and dislikes, with a fairness report |
 | Trip toolkit | Packing list and local customs, emergency numbers and nearby help, document reminders, emissions, expense tracking |
 | Live prices (optional) | Google Flights and Google Hotels prices through a free Tavily key |
@@ -138,7 +140,7 @@ flowchart TD
     C -- problem found --> S
     C --> P{{You approve}}
     P -- change request --> S
-    P -- approved --> K[Mock booking] --> F([Final summary])
+    P -- approved --> K[Save trip] --> F([Final summary])
 ```
 
 A blocked or incomplete request ends early with an explanation. Automatic re-plans are capped at 2 and so are your
@@ -232,10 +234,9 @@ All routes start with `/api/v1`. FastAPI serves interactive documentation at `/d
 | `POST /plan` | Plan a trip: `{"request": "...", "group": [...]}` |
 | `POST /approve/{thread_id}` | `{"action": "approve" \| "revise" \| "cancel", "feedback": ""}` |
 | `GET /plan/{thread_id}` | Read a saved plan |
-| `POST /booking/{thread_id}/cancel` | Cancel a mock booking (`{"confirm": true}` to confirm) |
 | `POST /explore` | Show a place and its top sights, with pictures: `{"place": "Prague"}` |
 | `POST /photos` | Which article shows each sight of a saved plan: `{"thread_id": "..."}` |
-| `POST /chat` | One chat message: `{"message": "...", "thread_id": "..."}` (never approves, books or cancels) |
+| `POST /chat` | One chat message: `{"message": "...", "thread_id": "..."}` (never approves, saves or cancels) |
 | `POST /transcribe` | Voice input: the recording as the request body, the words back (needs the Groq key) |
 | `/trip/{thread_id}/{tool}` | Trip toolkit: companion, emergency, documents, footprint, expenses |
 | `POST /emergency` | Emergency numbers and nearby help (never needs sign-in) |
@@ -260,13 +261,13 @@ On the 23 evaluation prompts (offline tools, fixed date) the multi-agent graph g
 against **61%** for a single agent with the same tools. Most of the gap comes from budget re-planning. The full
 [report](backend/evals/report.md) also has AI-judge scores for preference matching (mean 3.5 out of 5).
 
-The tests cover agents, tools, routing, retries, approval and resume, idempotent booking, parallel execution,
+The tests cover agents, tools, routing, retries, approval and resume, saving a trip, parallel execution,
 MCP parity, AI provider fallback and the HTTP layer. LangGraph and the dependency-free runner share the same agent
 functions, and a test checks that both produce the same plans.
 
 ## Limitations
 
-- Booking is a **mock**. Nothing is bought.
+- The app does not book anything or take payments. Approving a plan only saves it.
 - Without a Tavily key, flight and hotel prices are **estimates**. Train, bus, car and bike are always estimates.
 - Reading Google's travel pages through Tavily suits a demo. Check both providers' terms before commercial use.
 - Plan quality outside the five hand-checked destinations depends on free map and guide data.

@@ -25,6 +25,7 @@ and record it yourself with any screen recorder.
    ranked **Top sights** card (label and best time) and **Where to eat** (veg / non-veg columns, hours).
 5d. **Travel mode** (20 s): plan *4 day trip to Jaipur from Delhi in December, budget 60k for 2* without saying how you travel.
    Show the five options with price and hours, click *Train*, and show that only the train is planned.
-6. **Approve** (20 s): approve, show the MOCK booking id, click approve again (same id, idempotent).
+6. **Approve & Save Trip** (30 s): click it, go through the summary, click *Yes, approve & save*, and show the
+   confirmation (no bookings or payments). Open **My Trips** and reopen the saved trip.
 7. **Resilience** (optional, CLI): in `python -c` or a test, run with `InProcessClient(failures={"search_hotels": -1})`
    to show a partial plan with warnings, or restart the server mid-approval and resume the same thread.

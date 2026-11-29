@@ -3,7 +3,7 @@ import Icon from "./Icon.jsx";
 import Logo from "./Logo.jsx";
 import Photo from "./Photo.jsx";
 
-const PILLS = ["Smart suggestions", "Any city or town", "You approve before booking"];
+const PILLS = ["Smart suggestions", "Any city or town", "You approve before saving"];
 
 export default function Hero({ onToggleEmergency, ...account }) {
   return (

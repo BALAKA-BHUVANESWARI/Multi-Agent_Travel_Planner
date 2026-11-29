@@ -6,7 +6,7 @@
           -> budget -(over, retries<2)-> supervisor
           -> critic -(blocking, retries<2)-> supervisor
           -> present -> approval (interrupt) -(changes, revisions<2)-> supervisor
-                                              -(approved)-> book -> writer -> END
+                                              -(approved)-> save -> writer -> END
 
 Requires: langgraph (and langgraph-checkpoint-sqlite for a durable checkpointer).
 """
@@ -15,6 +15,7 @@ from __future__ import annotations
 import sqlite3
 import uuid
 
+from app.agents.save_agent import FINISHED
 from app.core.tracing import wrap
 from app.graph import edges as routing
 from app.graph.deps import Deps
@@ -54,8 +55,8 @@ def build_graph(deps: Deps, checkpointer=None):
     g.add_conditional_edges("critic", routing.after_critic, {"supervisor": "supervisor", "present": "present"})
     g.add_edge("present", "approval")
     g.add_conditional_edges("approval", routing.after_approval,
-                            {"book": "book", "supervisor": "supervisor", "present": "present", "end": END})
-    g.add_conditional_edges("book", routing.after_book, {"writer": "writer", "present": "present"})
+                            {"save": "save", "supervisor": "supervisor", "present": "present", "end": END})
+    g.add_edge("save", "writer")
     g.add_edge("writer", END)
     return g.compile(checkpointer=checkpointer)
 
@@ -96,7 +97,7 @@ class GraphPlanner:
         state = self.get(thread_id)
         if state is None:
             raise KeyError(f"unknown thread '{thread_id}'")
-        if state.get("status") in ("booked", "cancelled"):
+        if state.get("status") in FINISHED:
             return state
         if state.get("status") != "awaiting_approval":
             raise ValueError(f"thread is '{state.get('status')}', not awaiting approval")

@@ -47,7 +47,7 @@ def test_percentiles():
     assert analytics.percentile(list(range(1, 11)), 0.9) == pytest.approx(9.1)
 
 
-def test_overview_times_only_full_plans_and_counts_bookings_replans_and_failures():
+def test_overview_times_only_full_plans_and_counts_saved_trips_replans_and_failures():
     book = Book()
     first = book.run(ms=10_000, outcome="awaiting_approval")
     second = book.run(ms=30_000, outcome="awaiting_approval")
@@ -56,7 +56,7 @@ def test_overview_times_only_full_plans_and_counts_bookings_replans_and_failures
     crashed = book.run(ms=900, status="failed")
     revise = book.run("approve", action="revise", outcome="awaiting_approval")
     refused_change = book.run("approve", action="revise", outcome="awaiting_approval")  # nothing replanned
-    book.run("approve", action="approve", outcome="booked")
+    book.run("approve", action="approve", outcome="saved")
     for name in ("supervisor", "supervisor", "supervisor"):                # two automatic replans
         book.span(first, "agent", name)
     book.span(second, "agent", "supervisor")
@@ -71,11 +71,18 @@ def test_overview_times_only_full_plans_and_counts_bookings_replans_and_failures
     assert out["plans"]["count"] == 5
     assert out["plans"]["outcomes"] == {"awaiting_approval": 2, "needs_info": 1, "blocked": 1, "failed": 1}
     assert out["plans"]["full"] == {"count": 2, "median_ms": 20_000, "p90_ms": 28_000, "max_ms": 30_000}
-    assert (out["replans"], out["revisions"], out["bookings"], out["failed_requests"]) == (2, 1, 1, 1)
+    assert (out["replans"], out["revisions"], out["saved_trips"], out["failed_requests"]) == (2, 1, 1, 1)
     assert out["failed_steps"] == {"agent": 1, "retrieval": 1}
     assert out["per_day"] == [{"day": "2026-11-27", "ok": 5, "needs_info": 1, "blocked": 1, "refused": 0,
                                "rate_limited": 0, "failed": 1}]
     assert [p["id"] for p in out["recent_plans"]] == [first, second]
+
+
+def test_approvals_recorded_as_mock_bookings_still_count_as_saved_trips():
+    book = Book()
+    for outcome in ("saved", "booked", "awaiting_approval", "cancelled"):
+        book.run("approve", action="approve", outcome=outcome)
+    assert analytics.overview(book.data())["saved_trips"] == 2
 
 
 def test_agent_figures_include_retries_under_the_agent():
@@ -140,7 +147,7 @@ def test_retrieval_figures_keep_empty_apart_from_failed_and_show_what_reached_pl
     book.span(run, "retrieval", "openstreetmap.places", "skipped", ms=0, reason="failed_recently")
     book.span(run, "retrieval", "live_prices.flights", "fallback", ms=0)
     book.span(run, "retrieval_wait", "openstreetmap.places", "gave_up", ms=0, error="TimeoutError")
-    book.run("approve", action="approve", outcome="booked", activity_sources={"wikipedia": 3})   # same plan: once
+    book.run("approve", action="approve", outcome="saved", activity_sources={"wikipedia": 3})   # same plan: once
     out = analytics.retrieval(book.data())
     row, = out["sources"]
     assert (row["lookups"], row["ok"], row["empty"], row["error"], row["timeout"], row["skipped"]) == (4, 1, 1, 1, 0, 1)

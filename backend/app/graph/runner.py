@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+from app.agents.save_agent import FINISHED
 from app.core.tracing import wrap
 from app.graph import edges as routing
 from app.graph.deps import Deps
@@ -79,7 +80,7 @@ class Planner:
         state = self.deps.store.load_state(thread_id)
         if state is None:
             raise KeyError(f"unknown thread '{thread_id}'")
-        if state.get("status") in ("booked", "cancelled"):
+        if state.get("status") in FINISHED:
             return state                            # already finished: resuming again is a no-op
         if state.get("status") != "awaiting_approval":
             raise ValueError(f"thread is '{state.get('status')}', not awaiting approval")
@@ -88,12 +89,9 @@ class Planner:
             nxt = routing.after_approval(state)
             if nxt == "end":
                 break
-            if nxt == "book":
-                state = self._step(state, "book")
-                if routing.after_book(state) == "writer":
-                    state = self._step(state, "writer")
-                    break
-                state = self._step(state, "present")
+            if nxt == "save":
+                state = self._step(state, "save")
+                state = self._step(state, "writer")
                 break
             if nxt == "supervisor":
                 state = self._plan_loop(state)

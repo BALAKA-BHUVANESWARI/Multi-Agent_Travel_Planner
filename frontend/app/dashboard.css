@@ -87,14 +87,14 @@ button.link { border:0; background:none; padding:0; color:var(--brand); font-siz
 .dot { display:grid; place-items:center; width:50px; height:50px; border-radius:50%; }
 .d0 { background:#d6e6ff; color:#1d5cff; } .d1 { background:#d9f3ee; color:#0c8f7a; }
 .d2 { background:#e9defd; color:#7b3fe4; } .d3 { background:#dcf5e3; color:#1f8a46; }
-.pipeline.ready .dot, .pipeline.booked .dot { background:#12b886; color:#fff; }
+.pipeline.ready .dot, .pipeline.saved .dot { background:#12b886; color:#fff; }
 .status { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:6px;
           background:linear-gradient(160deg,#eef0ff,#e7e4ff); }
 .status small { color:var(--muted); font-size:12px; }
 .ring { display:grid; place-items:center; width:62px; height:62px; border-radius:50%; border:7px solid #cfd9fb; color:#12b886; }
 .working .ring { border-top-color:var(--brand); animation:spin 1s linear infinite; }
 .working .dot { animation:pulse 1.4s ease-in-out infinite; }
-.ready .ring, .booked .ring { border-color:#12b886; }
+.pipeline.ready .ring, .pipeline.saved .ring { border-color:#12b886; }
 .question .ring { border-color:#f2b632; }
 @keyframes spin { to { transform:rotate(360deg); } }
 @keyframes pulse { 50% { transform:scale(1.1); opacity:.65; } }

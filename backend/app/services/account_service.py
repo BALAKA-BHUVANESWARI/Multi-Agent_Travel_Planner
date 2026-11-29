@@ -17,6 +17,7 @@ import time
 import uuid
 from typing import Callable
 
+from app.agents.save_agent import EARLIER_APPROVED
 from app.core.utils import now_iso
 from app.database.models import ACCOUNT_TABLES
 from app.services.pricing.transport_estimator import MODES
@@ -148,8 +149,8 @@ class Accounts:
         """Erase everything remembered, and stop learning until the user switches it back on."""
         return self.save_memory(uid, {"remember": False})
 
-    def learn_from_booking(self, uid: str, constraints: dict) -> None:
-        """After an approved booking, remember how this person likes to travel (never the budget)."""
+    def learn_from_saved_trip(self, uid: str, constraints: dict) -> None:
+        """After a trip is approved and saved, remember how this person likes to travel (never the budget)."""
         mem = self.memory(uid)
         if not mem.get("remember", True):
             return
@@ -175,4 +176,8 @@ class Accounts:
     def trips(self, uid: str) -> list[dict]:
         rows = self._run("SELECT thread_id, summary, updated FROM user_trips WHERE user_id=? "
                          "ORDER BY updated DESC LIMIT ?", (uid, MAX_TRIPS_LISTED))
-        return [{"thread_id": t, "updated": u, **json.loads(s)} for t, s, u in rows]
+        trips = [{"thread_id": t, "updated": u, **json.loads(s)} for t, s, u in rows]
+        for trip in trips:
+            if trip.get("status") == EARLIER_APPROVED:
+                trip["status"] = "saved"
+        return trips

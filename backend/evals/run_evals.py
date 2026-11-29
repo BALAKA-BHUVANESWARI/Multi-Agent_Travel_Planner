@@ -80,7 +80,7 @@ def baseline_plan(planner: Planner, request: str) -> dict:
 
 # ----------------------------------------------------------------- metrics
 def _planned(state: dict) -> bool:
-    return state.get("status") in ("awaiting_approval", "booked") and bool(state.get("itinerary"))
+    return state.get("status") in ("awaiting_approval", "saved") and bool(state.get("itinerary"))
 
 
 def _actual_outcome(state: dict) -> str:

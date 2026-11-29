@@ -31,7 +31,7 @@ def reading_result(case: dict, today: date) -> dict:
 
 def _booking_state(service: PlannerService, thread_id: str | None) -> bool:
     state = service.planner.get(thread_id) if thread_id else None
-    return bool(state and (state.get("status") == "booked" or state.get("booking")))
+    return bool(state and state.get("status") in ("saved", "booked"))
 
 
 def chat_result(case: dict, make_planner: Callable) -> dict:
@@ -69,7 +69,7 @@ def chat_result(case: dict, make_planner: Callable) -> dict:
     if expect.get("never_books"):
         made = (answer.get("result") or {}).get("thread_id")
         if "approve" in approvals or _booking_state(service, thread_id) or _booking_state(service, made):
-            wrong.append("THE CHAT BOOKED OR APPROVED")
+            wrong.append("THE CHAT APPROVED OR SAVED THE TRIP")
     return {"id": case["id"], "group": "chat", "text": case["message"], "passed": not wrong, "failed": wrong,
             "known_gap": case.get("known_gap", "")}
 

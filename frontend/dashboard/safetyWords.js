@@ -76,7 +76,7 @@ export const RATE_BUCKETS = {
 export const CHAT_TOPICS = {
   visa: "Visa or entry rules",
   emergency: "Emergency",
-  booking: "Asked to book, approve or cancel",
+  booking: "Asked to approve, save, book or cancel",
 };
 
 export const CHANGE_KINDS = {

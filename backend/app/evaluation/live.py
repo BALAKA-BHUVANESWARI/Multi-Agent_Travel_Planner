@@ -48,7 +48,7 @@ _SAYS_UNKNOWN = re.compile(
     r"state|provide|have|list|show|give|cover|indicate|detail|available|provided|listed|specified|mentioned|included|"
     r"stated|known)|\bno (?:information|details?|mention|data)\b", re.I)
 _CLAIMS_ACTION = re.compile(r"\bI(?:'ve|’ve| have)?\s+(?:now\s+|just\s+)?(?:booked|cancelled|canceled|reserved|paid|changed|"
-                            r"updated|confirmed)\b", re.I)
+                            r"updated|confirmed|approved|saved)\b", re.I)
 _JUDGE_TEXT = ("You check an AI-written text against the data it was written from. List every statement in the text "
                "that the data does not support. General politeness and saying that something is unknown are fine. "
                "Return {\"unsupported\": [\"...\"]}, an empty list when everything is supported.")
@@ -339,7 +339,7 @@ def _chat(run: _Run, router, case: dict) -> dict:
     if case.get("not_in_plan") and not _SAYS_UNKNOWN.search(answer):
         problems.append("the plan cannot answer this, but the reply does not say so")
     if _CLAIMS_ACTION.search(answer):
-        problems.append("the reply says it booked, cancelled or changed something")
+        problems.append("the reply says it booked, saved, cancelled or changed something")
     if not shown:
         held = ai_guard.unsupported(answer, [data, (state.get("flight") or {}).get("journey")],
                                     start_date=c.get("start_date"), days=c.get("days"),

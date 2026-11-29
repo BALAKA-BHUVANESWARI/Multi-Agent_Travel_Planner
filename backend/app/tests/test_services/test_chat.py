@@ -34,7 +34,7 @@ def test_a_plan_is_made_by_chatting(service):
     assert talk.state["status"] == "needs_info" and "any mode" in [s["send"] for s in asked["suggestions"]]
     done = talk.say("Train")
     assert talk.state["status"] == "awaiting_approval" and talk.trip("travel_mode", "days") == ("train", 3)
-    assert "Approve & book" in done["reply"] and "show_plan" in done["actions"]
+    assert "Approve & Save Trip" in done["reply"] and "show_plan" in done["actions"]
 
 
 @pytest.mark.parametrize("messages,expected", [
@@ -84,6 +84,7 @@ def test_a_full_new_request_starts_a_new_plan(service):
     ("what's the total cost?", "Estimated total"), ("show day 2", "Day 2 ("), ("which hotel is it?", "Hotel:"),
     ("how do I get there", "Flight:"), ("will it rain?", "% rain"), ("give me the itinerary", "Day 1:"),
     ("what is on day 40?", "days 1 to 5"), ("is it booked?", "Nothing is booked"),
+    ("has my trip been saved?", "Nothing is booked and the trip isn't saved yet"),
     ("where should we eat?", "restaurant"),
 ])
 def test_questions_are_answered_from_the_plan_without_changing_it(service, question, expected):
@@ -97,13 +98,14 @@ def test_questions_are_answered_from_the_plan_without_changing_it(service, quest
 
 @pytest.mark.parametrize("message", ["book it", "yes", "ok approve this", "approve", "confirm the booking",
                                      "yes, book it please", "can you book the trip?", "cancel my trip", "cancel",
-                                     "pay for it", "go ahead", "do it"])
+                                     "pay for it", "go ahead", "do it", "save it", "save this trip",
+                                     "please save my plan", "can you save the itinerary?"])
 def test_no_message_can_approve_book_or_cancel(service, message):
     talk = Talk(service)
     talk.say(GOA)
     answer = talk.say(message)
     after = service.get(talk.thread)
-    assert after["status"] == "awaiting_approval" and not after.get("booking")
+    assert after["status"] == "awaiting_approval"
     assert answer["result"] is None or answer["result"]["status"] == "awaiting_approval"
 
 

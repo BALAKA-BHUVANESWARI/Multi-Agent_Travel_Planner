@@ -1,6 +1,5 @@
 """The made-up fact checks: what they flag, what they leave alone, and that they never change a plan."""
 import json
-import re
 
 import pytest
 
@@ -131,18 +130,18 @@ def checks(svc, job):
 
 def full_trip(svc):
     state = svc.plan(GOA)
-    booked = svc.approve(state["thread_id"], {"action": "approve"})
+    saved = svc.approve(state["thread_id"], {"action": "approve"})
     asked = svc.chat({"message": "is it a good plan for my grandmother?", "thread_id": state["thread_id"]})
-    return booked, asked
+    return saved, asked
 
 
 def test_ai_text_is_checked_and_flags_are_counted(make):
     svc = ai_service(make)
-    booked, asked = full_trip(svc)
+    saved, asked = full_trip(svc)
     summary = checks(svc, "summary")[0]
     assert summary["status"] == "flagged" and summary["attrs"]["shown"] is False     # rejected for the amount
     assert {"amounts", "day_counts", "places"} <= set(summary["attrs"]["kinds"])
-    assert "Hawa Mahal" not in booked["summary"]
+    assert "Hawa Mahal" not in saved["summary"]
     chat = checks(svc, "chat")[0]
     assert chat["status"] == "flagged" and chat["attrs"] == {"shown": False, "flags": 1, "kinds": {"dates": 1},
                                                             "looked_at": {"dates": 1}}
@@ -172,9 +171,8 @@ def test_a_matching_ai_summary_is_marked_ok(make):
 
 def test_checks_do_not_change_what_the_traveller_sees(make):
     def seen(svc):
-        booked, asked = full_trip(svc)
-        summary = re.sub(r"MOCK-[0-9A-F]+", "MOCK", booked["summary"])      # booking ids are random on every run
-        return summary, booked["itinerary"], asked["reply"]
+        saved, asked = full_trip(svc)
+        return saved["summary"], saved["itinerary"], asked["reply"]
     assert seen(ai_service(make)) == seen(ai_service(make, records=False))
 
 
@@ -184,16 +182,16 @@ def test_a_broken_check_never_breaks_a_plan(make, monkeypatch):
     for name in ("check_places", "check_request_values"):
         monkeypatch.setattr(fact_checks, name, broken)
     svc = ai_service(make)
-    booked, asked = full_trip(svc)
-    assert booked["status"] == "booked"
+    saved, asked = full_trip(svc)
+    assert saved["status"] == "saved"
     assert asked["source"] == "rules" and "25 December" not in asked["reply"]   # not checked, so not shown
     assert checks(svc, "summary")[0]["status"] == "error"
 
 
 def test_nothing_is_checked_when_nothing_is_recorded(make, monkeypatch):
     monkeypatch.setattr(fact_checks, "_record", lambda *a, **k: pytest.fail("should not run"))
-    booked, _ = full_trip(ai_service(make, records=False))
-    assert booked["status"] == "booked"
+    saved, _ = full_trip(ai_service(make, records=False))
+    assert saved["status"] == "saved"
 
 
 def test_a_possessive_place_name_is_the_same_place():

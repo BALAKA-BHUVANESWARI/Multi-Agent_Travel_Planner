@@ -24,6 +24,12 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .banner.warn { border-color:var(--warn); } .banner.bad { border-color:var(--bad); } .banner.ok { border-color:var(--ok); }
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 @media (max-width:640px) { .grid2 { grid-template-columns:1fr; } }
+/* the summary to check before saving, and the confirmation after */
+.review { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:8px 16px; margin:12px 0 0; }
+.review dt { color:var(--muted); }
+.review dd { margin:0; overflow-wrap:anywhere; }
+@media (max-width:480px) { .review { grid-template-columns:minmax(0,1fr); gap:0; } .review dd { margin-bottom:10px; } }
+.card.saved { border:2px solid var(--ok); }
 .muted { color:var(--muted); } .big { font-size:20px; font-weight:600; }
 .bar { display:flex; height:16px; border-radius:8px; overflow:hidden; background:var(--line); position:relative; }
 .bar > span { display:block; height:100%; }

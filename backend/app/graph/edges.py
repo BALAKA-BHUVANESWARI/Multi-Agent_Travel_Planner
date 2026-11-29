@@ -25,13 +25,9 @@ def after_critic(state: dict) -> str:
 
 def after_approval(state: dict) -> str:
     if state.get("approved"):
-        return "book"
+        return "save"
     if state.get("status") == "cancelled":
         return "end"
     if state.get("replan_reason") == "feedback":
         return "supervisor"
     return "present"          # nothing changed / feedback not understood: ask again
-
-
-def after_book(state: dict) -> str:
-    return "writer" if state.get("booking") else "present"

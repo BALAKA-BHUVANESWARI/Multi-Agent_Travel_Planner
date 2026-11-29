@@ -16,7 +16,3 @@ class PlanRequest(BaseModel):
 class ApproveRequest(BaseModel):
     action: str = Field(..., pattern="^(approve|revise|cancel)$")
     feedback: str = Field("", max_length=config.MAX_REQUEST_CHARS)
-
-
-class CancelRequest(BaseModel):
-    confirm: bool = False

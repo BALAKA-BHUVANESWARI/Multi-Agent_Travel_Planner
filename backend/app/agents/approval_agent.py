@@ -21,7 +21,7 @@ def present_node(state: dict, deps) -> dict:
     br = state.get("budget_report") or {}
     left = config.MAX_REVISIONS - state.get("revisions", 0)
     msg = (f"Plan ready: {fmt_inr(br.get('total', 0))} estimated of {fmt_inr(br.get('budget', 0))} budget. "
-           f"Approve to book (mock), or request changes ({max(left, 0)} revision(s) left).")
+           f"Approve it to save the trip, or request changes ({max(left, 0)} revision(s) left).")
     if state.get("notice"):
         msg = f"{state['notice']} {msg}"
     alternatives = find_alternatives(state, deps)

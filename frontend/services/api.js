@@ -49,6 +49,12 @@ export async function apiUpload(path, blob) {
   return send(path, { method: "POST", headers: signedIn(sent, { "Content-Type": blob.type }), body: blob }, sent);
 }
 
+// what to show for a failed call: the browser's own words for a server that does not answer ("Failed to fetch")
+// do not say what to do
+export const messageOf = (e) => (e instanceof TypeError
+  ? "I couldn't reach the server. Check that it is still running, then try again."
+  : e.message);
+
 export function toolPath(thread, tool, item) {
   return "/trip/" + encodeURIComponent(thread) + "/" + tool + (item ? "/" + encodeURIComponent(item) : "");
 }

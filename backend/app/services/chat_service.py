@@ -1,8 +1,8 @@
 """The chatbot: one message in, one reply out. It uses the same planner as the form.
 
 It can start a plan, supply a detail the planner asked for, request changes to a plan that is waiting for approval,
-and answer questions about the plan on screen. It can never approve, book or cancel: those stay buttons, so a
-misheard or mistyped word cannot book anything.
+and answer questions about the plan on screen. It can never approve, save or cancel a trip: those stay buttons, so
+a misheard or mistyped word cannot do any of them.
 
 The server keeps no chat history. The page says which plan is on screen (its thread id), and everything else comes
 from that saved plan, plus the last few messages the page sends back so that a follow-up can be understood
@@ -44,7 +44,9 @@ _CHANGE_FORM = re.compile(
     r"cheaper|relaxed|slower)\b", re.I)
 _BOOKING = re.compile(r"^(?:(?:yes|ok(?:ay)?|sure)[,!\s]*)?(?:please\s+)?(?:(?:can|could|will|would)\s+you\s+)?"
                       r"(?:approve|book|confirm|cancel|pay)\b|\b(?:approve|book|confirm|cancel|pay for)\s+"
-                      r"(?:it|this|that|my|the)\b", re.I)
+                      r"(?:it|this|that|my|the)\b|"
+                      r"\bsave\s+(?:(?:this|the|my|our)\s+(?:trip|plan|itinerary)\b|"
+                      r"(?:it|this|that)(?=\s*(?:[.!?]|$|now\b|please\b|for me\b)))", re.I)
 _YES = re.compile(r"^(yes|yeah|yep|ok(ay)?|sure|go ahead|do it|proceed)[\s!.]*$", re.I)
 _NEW_TRIP = re.compile(r"\b(plan|organi[sz]e|arrange|suggest|create|book me)\b.*"
                        r"\b(trip|holiday|vacation|getaway|tour|itinerary|honeymoon)\b", re.I)
@@ -318,11 +320,12 @@ def rule_answer_about(state: dict, text: str) -> tuple[str | None, str | None, i
             if day["day"] == wanted:
                 return _day_text(day), "day", wanted
         return f"This plan has days 1 to {days[-1]['day']}.", None, None
-    if re.search(r"\b(booked|booking|status)\b", low):
-        if state.get("status") == "booked":
-            return (f"It is booked (MOCK booking {state['booking']['booking_id']}). No real booking or payment was "
-                    "made."), "plan", None
-        return f"Nothing is booked. {state.get('message', '')}".strip(), "plan", None
+    if re.search(r"\b(booked|booking|status)\b|"
+                 r"\b(?:is|has|was)\s+(?:it|this|my\s+\w+|the\s+\w+)\s+(?:been\s+)?saved\b", low):
+        if state.get("status") == "saved":
+            return "It is approved and saved. No bookings or payments have been made.", "plan", None
+        unsaved = " and the trip isn't saved yet" if state.get("status") == "awaiting_approval" else ""
+        return f"Nothing is booked{unsaved}. {state.get('message', '')}".strip(), "plan", None
     if re.search(r"\bwarnings?\b", low):
         return "\n".join(state.get("warnings") or ["This plan has no warnings."]), "plan", None
     for pattern, build in _TOPICS:
@@ -342,9 +345,9 @@ _AI_SCHEMA = {"type": "object", "required": ["answer"], "properties": {"answer":
 _AI_SYSTEM = (
     "You answer a traveller's question about the trip plan given in the data. Use only that data. If it does not "
     "contain the answer, say that the plan does not say. Never invent places, prices, times, phone numbers or "
-    "opening hours. Never say whether a visa is needed and never give emergency numbers. You cannot book, cancel or "
-    "change anything, so never say that you did. Prices marked estimated are estimates. Describe how busy the trip "
-    "or a day is only as its pace, activity counts and times show. Answer in at most four short "
+    "opening hours. Never say whether a visa is needed and never give emergency numbers. You cannot book, save, "
+    "cancel or change anything, so never say that you did. Prices marked estimated are estimates. Describe how busy "
+    "the trip or a day is only as its pace, activity counts and times show. Answer in at most four short "
     "sentences of plain text.")
 
 
@@ -414,7 +417,7 @@ def reply(text: str, source: str = "rules", result: dict | None = None, suggesti
 
 HELP = ("I can plan a trip, change it and answer questions about it. For example: “3 days in Goa from Delhi, "
         "budget 30000”. With a plan on screen, try “what's the total cost?”, “show day 2” or “make it cheaper”. "
-        "Booking and cancelling are done only with the buttons on the page.")
+        "Approving, saving and cancelling are done only with the buttons on the page.")
 NO_PLAN_SUGGESTIONS = ["Plan a 4 day trip to Goa from Delhi, budget 60k for 2"]
 PLAN_SUGGESTIONS = ["What's the total cost?", "Show day 2", "What's the weather?"]
 CHANGE_SUGGESTIONS = ["Make it cheaper", "More food", "Relaxed pace"]
@@ -465,7 +468,7 @@ def describe(state: dict) -> dict:
     if report.get("over_budget"):
         lines.append("It is over your budget. See the warnings on the page.")
     if state.get("status") == "awaiting_approval":
-        lines.append("Nothing is booked. To book it, use the “Approve & book” button.")
+        lines.append("It isn't saved yet. To keep it, use the “Approve & Save Trip” button. Nothing is booked.")
     return reply(" ".join(lines), result=state, suggestions=_plan_suggestions(state), actions=["show_plan"])
 
 
@@ -543,12 +546,12 @@ def respond(message: str, state: dict | None, *, plan, revise, ask_ai, ask_guide
     if _BOOKING.search(text) or (shown and _YES.match(text)):
         if shown:
             observe.event("guardrail", "chat_fixed_reply", "blocked", topic="booking")
-            return reply("I can't approve, book or cancel from the chat, so a wrong word can't book anything. Please "
-                         "use the buttons on the page.", actions=["show_plan"])
+            return reply("I can't approve, book or cancel from the chat, or save a trip, so a wrong word can't do it "
+                         "for you. Please use the buttons on the page.", actions=["show_plan"])
         if not asking:
             observe.event("guardrail", "chat_fixed_reply", "blocked", topic="booking")
-            return reply("There's no plan yet. Tell me about your trip first; booking is done with a button after "
-                         "you've seen the plan.", suggestions=NO_PLAN_SUGGESTIONS)
+            return reply("There's no plan yet. Tell me about your trip first; approving and saving it is done with a "
+                         "button after you've seen the plan.", suggestions=NO_PLAN_SUGGESTIONS)
 
     if asking:
         if is_question(text) and not _CHANGE_FORM.match(text):

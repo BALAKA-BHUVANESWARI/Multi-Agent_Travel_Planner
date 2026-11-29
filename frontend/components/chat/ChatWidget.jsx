@@ -1,4 +1,4 @@
-// The chat button and window. The chat plans, changes and answers; approving, booking and cancelling are only the
+// The chat button and window. The chat plans, changes and answers; approving, saving and cancelling are only the
 // buttons on the page. Messages are kept on this screen only and are gone after a reload. So that a follow-up such as
 // "and the next one?" makes sense, the last few go back to the server with the next message; it does not save them.
 import { useEffect, useRef, useState } from "react";
@@ -8,13 +8,14 @@ import ChatPanel from "./ChatPanel.jsx";
 const WELCOME = {
   from: "bot",
   text: "Hi! Tell me about your trip, by typing or with the microphone. For example: “3 days in Goa from Delhi, "
-    + "budget 30000”. Once there's a plan, ask me about it or ask for changes. Booking is always done with the buttons.",
+    + "budget 30000”. Once there's a plan, ask me about it or ask for changes. Approving and saving are always "
+    + "done with the buttons.",
   suggestions: [],
   actions: [],
 };
 
 // What the server marked as safe to send back, from the latest replies in a row about this plan. A reply about anything
-// else (a change, an emergency, a booking) ends the run. A message that could not be sent is passed over.
+// else (a change, an emergency, a request to approve) ends the run. A message that could not be sent is passed over.
 function recentTurns(messages, threadId) {
   const turns = [];
   for (let i = messages.length - 1; i >= 0 && turns.length < 3; i -= 1) {

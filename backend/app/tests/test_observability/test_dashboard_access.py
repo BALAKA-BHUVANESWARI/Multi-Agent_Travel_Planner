@@ -109,7 +109,7 @@ def test_every_tab_shows_real_records_and_looking_adds_none(on, board):
     before = len(store.runs()), len(store.spans())
     options, overview, agents, ai, runs, retrieval, logs = (board.get(view, {}, token) for view in VIEWS)
     assert options["recorded"] == 2 and "flight" in options["agents"] and options["recording"]["mode"] == "basic"
-    assert overview["requests"] == 2 and overview["bookings"] == 1 and overview["plans"]["full"]["count"] == 1
+    assert overview["requests"] == 2 and overview["saved_trips"] == 1 and overview["plans"]["full"]["count"] == 1
     assert overview["evals"]["rows"] and overview["limits"] == []                 # no keys: nothing to count
     assert {a["agent"] for a in agents["agents"]} >= {"flight", "hotel", "weather", "activities", "writer"}
     assert ai["total_calls"] == 0 and ai["models"] == []                    # no keys: no model is ever asked
