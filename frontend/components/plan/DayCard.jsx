@@ -27,7 +27,7 @@ function Item({ item, travelMode, destination, country, photos }) {
         {isActivity && item.desc && <div className="muted" style={{ fontSize: 13 }}>{item.desc}</div>}
         {isSight(item) && (
           <PlacePhotos name={item.name} destination={destination} article={photos.byId[item.id]}
-            lookup={photos.state} />
+            note={photos.notes[item.id]} skip={photos.skip[item.id]} lookup={photos.state} />
         )}
         {example && (
           <ExamplePhotos name={item.name} destination={destination} country={country} kind={example}

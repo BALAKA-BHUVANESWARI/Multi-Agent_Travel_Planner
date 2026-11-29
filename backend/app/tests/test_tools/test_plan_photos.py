@@ -92,3 +92,41 @@ def test_another_travellers_plan_stays_private(make):
     with pytest.raises(ApiError) as e:
         service.photos({"thread_id": plan["thread_id"]})
     assert e.value.status == 404
+
+
+def test_curated_places_use_the_hand_checked_articles_without_a_lookup(make, monkeypatch):
+    monkeypatch.setenv("REAL_DATA", "1")
+    asked = []
+
+    def info(titles, fetch=None):
+        asked.extend(titles)
+        return {}
+    monkeypatch.setattr(wikipedia, "article_info", info)
+    r = plan_photos(state_with(activity("goa-water", "Water sports at Calangute"),
+                               activity("goa-aguada", "Fort Aguada and lighthouse"),
+                               activity("mn-naggar", "Naggar Castle and Roerich Art Gallery"),
+                               activity("goa-spa", "Ayurvedic spa session")), make().deps)
+    assert r["photos"] == {"goa-water": "Calangute", "goa-aguada": "Fort Aguada", "mn-naggar": "Naggar Castle"}
+    assert r["notes"] == {"goa-water": "Photos of the Calangute area, not of one activity or operator."}
+    assert r["skip"] == {"mn-naggar": ["Scandal_Point"]}
+    assert r["attribution"] == [wikipedia.ATTRIBUTION] and r["checked"] is True
+    assert any("spa" in t.lower() for t in asked)                 # a place not on the list is still looked up
+    assert not any("Calangute" in t for t in asked)
+
+
+def test_hand_checked_articles_are_still_listed_when_the_lookup_is_down(make, monkeypatch):
+    monkeypatch.setenv("REAL_DATA", "1")
+    down = make(tools=InProcessClient(failures={"find_place_photos": -1})).deps
+    r = plan_photos(state_with(activity("jp-amber", "Amber Fort")), down)
+    assert r["photos"] == {"jp-amber": "Amber Fort"} and r["checked"] is False
+
+
+def test_the_hand_checked_list_only_names_curated_places_and_labels_loose_matches():
+    from app.data.curated_destinations import DESTINATIONS
+    from app.data.curated_photos import CURATED_PHOTOS, SKIP
+    names = {p["id"]: p["name"] for d in DESTINATIONS.values() for p in d["places"]}
+    assert set(CURATED_PHOTOS) <= set(names) and set(SKIP) <= set(CURATED_PHOTOS)
+    assert all(article.strip() for article, _ in CURATED_PHOTOS.values())
+    for pid in ("goa-water", "goa-anjuna", "goa-cruise", "goa-seafood", "jp-streetfood", "mn-rafting",
+                "mn-tibetan", "kc-kathakali", "kc-backwaters", "kc-sadya", "ud-cooking", "ud-ambrai"):
+        assert CURATED_PHOTOS[pid][1], f"{pid} needs a note: its photos are not of exactly this place"

@@ -25,16 +25,18 @@ function useGallery(articles) {
 }
 
 // the thumbnails and the full-screen viewer, for a real sight or for examples
-function Gallery({ name, articles, limit, waitingFor, empty, seeAll, children }) {
+function Gallery({ name, articles, limit, note, skip = [], waitingFor, empty, seeAll, children }) {
   const photos = useGallery(articles);
   const [open, setOpen] = useState(null);
   const [broken, setBroken] = useState(() => new Set());
-  const shown = (photos || []).slice(0, limit).filter((p) => !broken.has(p.small));
+  const shown = (photos || []).filter((p) => !skip.some((part) => p.small.includes(part)))
+    .slice(0, limit).filter((p) => !broken.has(p.small));
   const waiting = waitingFor || (articles.length > 0 && photos === null);
   const drop = (src) => setBroken((old) => new Set(old).add(src));
 
   return (
     <>
+      {note && shown.length > 0 && <div className="example-note muted">{note}</div>}
       {shown.length > 0 && (
         <div className="thumbs">
           {shown.slice(0, SHOWN).map((photo, i) => (
@@ -85,11 +87,13 @@ export function ExamplePhotos({ name, destination, country, kind, town, lookup }
   );
 }
 
-export default function PlacePhotos({ name, destination, article, lookup }) {
+export default function PlacePhotos({ name, destination, article, note, skip, lookup }) {
   const search = name.toLowerCase().includes(destination.toLowerCase()) ? name : `${name} ${destination}`;
   return (
     <div className="sight-photos" data-sight={name}>
-      <Gallery name={name} articles={article ? [article] : []} limit={undefined} waitingFor={lookup === "loading"}
+      {/* a note means the pictures are of the area or the kind of thing: the viewer's title says so too */}
+      <Gallery name={note ? `${name} (related photos)` : name} articles={article ? [article] : []} limit={undefined}
+        note={note} skip={skip} waitingFor={lookup === "loading"}
         empty={lookup === "failed" ? "Photos couldn't be loaded here." : "No confirmed photos here."}
         seeAll={(n) => `View ${n === 1 ? "photo" : `all ${n} photos`}`}>
         <Outside href={images(search)}>More images on Google</Outside>

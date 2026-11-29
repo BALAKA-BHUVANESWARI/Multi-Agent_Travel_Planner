@@ -21,6 +21,43 @@ Built on **LangGraph** and **MCP**. It runs on free tiers and free data sources,
 - **Honest data:** every price is labelled *estimated* or *live*, with its source.
 - **Production habits:** input guardrails, accounts, rate limits, per-run tracing, an evaluation set and automated tests.
 
+## Screenshots
+
+Taken from the app running on a local computer.
+
+**Plan a trip** with the form or in your own words.
+
+![Home page with the trip form](docs/screenshots/01-home.png)
+
+**The agents finish, then the plan waits for your approval.** This run read live flight and hotel prices; the page still
+marks the total as estimated.
+
+![Finished agent steps and the budget breakdown](docs/screenshots/02-plan-summary.png)
+
+**The day-by-day plan has photos.** A note says when they show the area and not the exact place.
+
+![First two days of a Goa plan with photos](docs/screenshots/03-day-plan.png)
+
+![Photos for a beach, a neighbourhood and a sunset stop](docs/screenshots/04-day-plan-more.png)
+
+**Ask about the destination in the chat:** a short AI answer, with the guide's own words below it.
+
+![Chat answer about swimming in Goa, with a passage from the travel guide](docs/screenshots/05-chat-guide.png)
+
+**Look up any place by name** on the World Destinations page.
+
+![World Destinations page showing a search for Paris](docs/screenshots/06-world-destinations.png)
+
+**Optional metrics dashboard**, here with local records. Its plan times include runs made before the latest speed
+improvement.
+
+![Metrics dashboard overview](docs/screenshots/07-dashboard.png)
+
+Credits for the screenshots: the photos come from Wikipedia and Wikimedia Commons, each with its own author and licence
+(in the app, a photo links to its file page). The quoted guide text is from
+[Wikivoyage's Goa guide](https://en.wikivoyage.org/wiki/Goa), CC BY-SA 4.0.
+[Weather data by Open-Meteo.com](https://open-meteo.com/).
+
 ## What you can do with it
 
 | Feature | Summary |

@@ -12,6 +12,8 @@ from app.services import geo_service
 from app.tools import places_tools
 
 HERE = (44.3355, 10.5132, 3500)
+# Windows' timer moves in steps of about 0.016 s, so a full wait can read a little short (0.094 s for 0.1 s)
+CLOCK_SLACK = 0.04
 CAFE = {"type": "node", "id": 1, "lat": 44.33, "lon": 10.51,
         "tags": {"name": "Green Leaf", "amenity": "restaurant", "diet:vegetarian": "only"}}
 
@@ -57,7 +59,7 @@ def test_a_replan_does_not_wait_again_for_a_search_that_is_still_running(dining,
     overpass = Overpass([CAFE] * 8)
     monkeypatch.setattr(osm, "_post_with_mirrors", overpass)
     first, waited = dining()
-    assert waited >= 0.2 and first["data_quality"] == "none"
+    assert waited >= 0.2 - CLOCK_SLACK and first["data_quality"] == "none"
     for _ in range(2):                                        # the two cheaper replans
         again, waited = dining()
         assert waited < 0.15 and again["data_quality"] == "none"
@@ -149,7 +151,7 @@ def test_with_restaurants_from_the_guide_the_plan_waits_only_briefly_for_the_map
     overpass = Overpass([CAFE] * 8)
     monkeypatch.setattr(osm, "_post_with_mirrors", overpass)
     result, waited = waits()
-    assert 0.1 <= waited < 1.0
+    assert 0.1 - CLOCK_SLACK <= waited < 1.0
     assert _names(result) == {"Trattoria Uno"} and result["data_quality"] == "wikivoyage"
     overpass.release.set()
     finished()
@@ -205,7 +207,7 @@ def test_slow_nearby_ideas_are_not_waited_for_and_are_kept_when_they_arrive(cura
     server = SlowNearby(SPOT)
     monkeypatch.setattr(osm, "_post", server)
     first, waited = curated()
-    assert 0.2 <= waited < 1.5 and first["nearby"] == [] and first["candidates"]
+    assert 0.2 - CLOCK_SLACK <= waited < 1.5 and first["nearby"] == [] and first["candidates"]
     again, waited = curated()                                 # a replan: no second wait, no second request
     assert waited < 0.15 and again["nearby"] == [] and server.calls == 1
     server.release.set()

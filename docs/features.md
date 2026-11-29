@@ -158,7 +158,11 @@ Endpoint: `POST /api/v1/explore` with `{"place": "Prague"}`. MCP tool added: `fi
   photos, labelled as examples, and a map search for real places of that kind at the destination. Dinner uses the
   country's cuisine article; the walking tour uses the destination's article, confirmed by its location; the others
   use a general article, so their pictures come from around the world.
-* Photos come from the sight's Wikipedia article, and only when the article's location matches the sight. Maps,
+* In the five curated destinations, most places use a Wikipedia article picked by hand
+  (`backend/app/data/curated_photos.py`). Where its pictures show the area or the kind of thing, not exactly the place
+  or activity in the plan, a note above them says so. Some curated places have no suitable article.
+* For other sights, photos come from the sight's Wikipedia article, and only when the article's location matches
+  the sight. Maps,
   plans, logos and non-JPEG files are left out; old views, pictures of events and people, and pictures of fires or
   repairs are listed last. This
   filter works on file names and captions, so a few drawings or paintings can still appear.
