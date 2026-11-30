@@ -405,18 +405,44 @@ The password needs at least 8 characters. Signing in lasts until the browser tab
 restarts or the password changes. Wrong guesses are limited (5 a minute). The dashboard cannot change a plan or what
 was recorded. The one thing it saves is your own mark on a flagged fact check. Looking at it is not recorded.
 
-| Tab | What it shows |
-| --- | --- |
-| Overview | requests by result, median / p90 / slowest time of a full plan, replans, changes, saved trips, failed steps, today's use of the app's own daily limits, and the latest offline test scores |
-| Agents | runs, success rate, times, retries and errors of each agent, with the tool calls, AI calls and lookups made inside it |
-| AI models | every call (job, provider, model, time, result and error code, retries, backup provider, saved answer, tokens), with totals by job and by model; chat and voice included |
-| Traces | one request as a timeline, parallel agents side by side, with linked requests (changes, approval, chat) |
-| Retrieval | each data source (found, found nothing, failed, timed out, skipped, from cache, times), fallbacks, and which sources' places reached finished plans |
-| Logs | every step, warning and error, with search and filters; each line opens its request's timeline |
-| Guardrails | typed messages stopped (by reason), private details withheld (type only), web text cleaned, AI output thrown away, plan checks and price or total failures, change and rate limits, chat replies fixed in advance, and the latest times a rule stepped in |
-| Hallucination checks | AI summaries, chat answers, request values and activity rankings checked and flagged, by kind of detail and by model, with examples and your "real problem / false alarm" mark |
+**Overview** shows ten headline measures, one card each: the figure, the counts it comes from, and a link to the
+detail. The other pages go deep on one topic. A card says **Your use** (the recorded requests in the chosen period) or
+**Saved test** (the last test you ran, with its date; the period does not change it). With nothing to measure it says
+"Not measured yet", never 0.
 
-Filters: period or dates, request type, result, agent, AI model, and request or trip id. Refresh, optional refresh
+| # | Measure | How it is worked out | Comes from |
+| --- | --- | --- | --- |
+| 1 | Task completion rate | new plan requests that ended with a complete plan, out of those not stopped on purpose (a question back, a safety block, a refusal, a rate limit); a plan missing a transport or hotel price does not count | your use |
+| 2 | Budget constraint satisfaction | trips whose latest plan costs no more than the budget; part plans are left out | your use |
+| 3 | Preference matching | interests asked for that at least one planned activity matches. Only counts are recorded, never which interests, and nothing for a traveller with saved interests. Plans made before this was added have no figure; until one does, the card shows the saved test and says so | your use, or saved test |
+| 4 | Retrieval Recall@K and MRR | test questions with a known answer in the travel guides: share with an answering passage in the first 1, 3 and 5 results, and MRR@5 (average of 1 ÷ its place, 0 outside the first 5). The card shows the method the chat uses | saved test: `python evals/run_retrieval_eval.py` |
+| 5 | Answer faithfulness | AI summaries and chat answers in which the AI judge found nothing unsupported, from the newest finished judged run. The judge is also an AI and can be wrong | saved test: `python evals/run_live_evals.py` |
+| 6 | Hallucination rate | automatic fact checks that flagged something not in the plan or your words, out of all checks (activity ranking checks only look for unknown ids). Not proof: claims in words can pass | your use |
+| 7 | Tool execution success rate | tool calls that gave an answer; "not possible" is an answer, and each retry is a call | your use |
+| 8 | Agent failure and recovery rate | failure: agent runs that ended with an error or with less than asked. Recovery: of requests where an agent, tool, AI call or data lookup failed, those that still ended OK with a full result (requests that ended with a question are left out) | your use |
+| 9 | Average latency | average time of new plans that reached "awaiting approval", with the median and p90 | your use |
+| 10 | Cost per successful trip | AI tokens and live-price credits of all planning and change requests, failed ones too, divided by trips that reached a plan; chat and voice are separate. Money is shown only with your own prices | your use |
+
+For money, make a JSON file with the prices from your provider's price page, set `EVAL_PRICES` in `.env` to its path
+(relative to the project folder) and restart the server:
+`{"currency": "USD", "models": {"model name": {"input_per_million": 0.0, "output_per_million": 0.0}}}`.
+It is what the recorded tokens would cost, not a bill.
+
+| Page | What it shows |
+| --- | --- |
+| Trip quality | measures 2 and 3: within and over budget, cheaper replans, interests met, the saved preference tests and the latest trips |
+| Retrieval | *Data lookups:* each data source (found, found nothing, failed, timed out, skipped, from cache, times), fallbacks, and which sources' places reached finished plans. *Guide search:* Recall@1, 3, 5 and MRR@5 of each search method, and whether a score limit alone could refuse |
+| Hallucination checks | *Checks:* AI summaries, chat answers, request values and activity rankings checked and flagged, by kind of detail and by model, with examples and your "real problem / false alarm" mark. *Answer faithfulness:* the AI judge's results and the travel-guide answer test |
+| Guardrails | typed messages stopped (by reason), private details withheld (type only), web text cleaned, AI output thrown away, plan checks and price or total failures, change and rate limits, chat replies fixed in advance, and the latest times a rule stepped in |
+| Evaluations | saved offline, live AI and voice test runs, one section each |
+| Requests | requests by result, task completion, average / median / p90 / slowest time of a full plan, replans, changes, saved trips, failed steps, today's use of the app's own daily limits, and the latest offline test scores |
+| Agents & tools | *Agents:* runs, success rate, times, retries and errors of each agent, with the calls made inside it. *Tool calls:* success, errors, retries and times of each tool. *Failure and recovery:* by what failed, and the requests that did not fully recover |
+| AI models & cost | *Models and calls:* every call (job, provider, model, time, result and error code, retries, backup provider, saved answer, tokens), with totals; chat and voice included. *Cost per trip:* tokens and credits per successful trip, by job and model |
+| Traces | one request as a timeline, parallel agents side by side, with linked requests (changes, approval, chat) |
+| Logs | every step, warning and error, with search and filters; each line opens its request's timeline |
+
+Filters: period or dates, and under "More filters" request type, result, agent, AI model, and request or trip id.
+The Overview uses only the period, so a filter set on another page never changes it. Refresh, optional refresh
 every 15 seconds, and CSV or JSON download of what the filters show (the file stays on your computer; cells that a
 spreadsheet could run as a formula are written as text).
 
@@ -429,16 +455,16 @@ How to read it:
   failed. Records made before this change still show it as failed. Only answered lookups count as "From cache".
 * Daily limits are what this app counted today against its own settings. Providers have their own limits, and the app
   cannot see a bill.
-* The Overview tab's test scores come from `backend/evals/report.md`, so they change only when
+* The Requests page's test scores come from `backend/evals/report.md`, so they change only when
   `python evals/run_evals.py` is run again.
-* With the most records it keeps (5,000 requests), a tab can take a few seconds to load.
-* A rule on the Guardrails tab can stop an ordinary message by mistake, so a count there is not a count of attacks.
+* With the most records it keeps (5,000 requests), a page can take a few seconds to load.
+* A rule on the Guardrails page can stop an ordinary message by mistake, so a count there is not a count of attacks.
   Only limits hit by recorded requests appear.
-* The Evaluations tab shows saved test results. It never starts a test.
+* The dashboard shows saved test results. It never starts a test.
 
 ### Evaluations
 
-The Evaluations tab shows test runs on made-up requests, so the filters of the other tabs do not apply to it. You
+The Evaluations page shows test runs on made-up requests, so the filters of the other pages do not apply to it. You
 start every test yourself, from the `backend` folder. Results are kept in `.runtime/evals/` (the newest 100 offline
 runs and 30 live and voice runs).
 
@@ -452,7 +478,7 @@ runs and 30 live and voice runs).
 **Offline.** The 23 planning requests (planner against a single-agent baseline), `reading_cases.json` (exact start
 dates and other phrasings) and `chat_cases.json` (answers, fixed replies, and that the chat never approves or saves a trip). A
 **known gap** is something the planner is known to get wrong: it is listed, not counted in the pass rates, and
-reported when it starts passing. No gaps are listed at the moment. The tab keeps a history and says which cases
+reported when it starts passing. No gaps are listed at the moment. The page keeps a history and says which cases
 changed since the run before.
 
 **Wording the rules read.** Dates in numbers with a year (`20/12/2026`, `20-12-2026`, `2026-12-20`), read **day
@@ -470,8 +496,8 @@ ordering activities (rules against AI), the plan summary and chat answers (check
 questions the plan cannot answer must say so). Plans are built offline, so only the AI is live. The saved-answer
 cache is off. A run makes **at most 100 calls, retries and the AI judge included**; the calls also count toward the
 app's daily limit per provider. The judge runs last with what is left: another provider where one is available,
-otherwise the same one, which the tab says. When it compares two activity lists it is not told which is the AI's.
-On the tab you can mark each answer **Good** or **Wrong**. These are a few cases per job: enough to spot problems,
+otherwise the same one, which the page says. When it compares two activity lists it is not told which is the AI's.
+On the page you can mark each answer **Good** or **Wrong**. These are a few cases per job: enough to spot problems,
 not to prove that one model is better.
 
 **Repeated runs.** One run says little, so run the test at least three times, at different times of day, without
@@ -487,7 +513,7 @@ and did not time each call. The cases are few, so treat the figures as a sample,
 planner reads the right places, numbers and dates from the transcript. Only pass or fail per detail is saved, never
 the transcript or the sound. The recordings stay where you put them until you delete them.
 
-Live and voice results are not part of the request records on the other tabs.
+Live and voice results are not part of the request records on the other pages.
 
 ### Search over travel guides
 

@@ -18,14 +18,15 @@ from datetime import datetime
 
 from app.core.rate_limit import RateLimited, RateLimiter
 from app.evaluation import results as eval_results
+from app.evaluation import scores as eval_scores_files
 from app.evaluation import view as eval_view
-from app.observability import analytics, reports, safety, settings
+from app.observability import analytics, reports, safety, scorecard, settings
 from app.observability.store import RecordStore
 from app.services.trip_service import ApiError, PlannerService
 
 SESSION_SECONDS = 12 * 3600
 MAX_SESSIONS = 20
-EXPORTS = ("requests", "agents", "ai_calls", "lookups", "logs", "safety_events", "fact_checks", "eval_results")
+EXPORTS = ("scorecard", "trips", "requests", "agents", "ai_calls", "lookups", "logs", "safety_events", "fact_checks", "eval_results")
 _SPAN_ID = re.compile(r"[0-9a-f]{8,32}")
 MAX_EXPORT_ROWS = 20_000
 LOG_LEVELS = ("", "error", "warning", "info")
@@ -149,21 +150,28 @@ class DashboardService:
             if found is None:
                 raise ApiError(404, "That request is not in the records (it may have expired).")
             return found
-        views = ("overview", "agents", "ai", "runs", "retrieval", "logs", "guardrails", "factchecks")
+        views = ("scorecard", "quality", "overview", "agents", "ai", "runs", "retrieval", "logs", "guardrails", "factchecks")
         if view not in views:
             raise ApiError(404, "not found")
         data = analytics.Data.load(store, filters)
-        if view == "overview":
-            return {**analytics.overview(data), "limits": reports.daily_limits(self.service.planner.deps),
+        if view == "scorecard":
+            return {**scorecard.scorecard(store, data), "recording": self._recording()}
+        if view == "quality":
+            return scorecard.quality(data)
+        if view == "overview":                                 # the Requests tab
+            return {**analytics.overview(data), "latency": scorecard.latency(data),
+                    "completion": scorecard.completion(data),
+                    "limits": reports.daily_limits(self.service.planner.deps),
                     "evals": reports.eval_scores(), "recording": self._recording()}
         if view == "agents":
-            return analytics.agents(data)
+            return {**analytics.agents(data), "tools": scorecard.tools(data),
+                    "reliability": scorecard.reliability(data)}
         if view == "ai":
-            return analytics.ai(data, _number(query, "limit", 300, 2000))
+            return {**analytics.ai(data, _number(query, "limit", 300, 2000)), "cost": scorecard.trip_cost(data)}
         if view == "runs":
             return analytics.run_list(data, _number(query, "limit", 100, 2000))
         if view == "retrieval":
-            return analytics.retrieval(data)
+            return {**analytics.retrieval(data), "guide_search": eval_scores_files.guide_search()}
         if view == "guardrails":
             texts = {k: v for k, v in analytics.texts_by_step(store, data).items() if isinstance(k, str)}
             return {**safety.guardrails(data, texts), "recording": self._recording()}
@@ -171,7 +179,9 @@ class DashboardService:
             only = str(query.get("show") or "")
             if only not in ("", "unmarked", *safety.VERDICTS):
                 raise ApiError(422, "unknown choice")
-            return {**safety.fact_checks(store, data, only), "recording": self._recording()}
+            return {**safety.fact_checks(store, data, only), "recording": self._recording(),
+                    "faithfulness": {"judge": eval_scores_files.judged_answers(),
+                                     "guide": eval_scores_files.guide_answers()}}
         level = str(query.get("level") or "")
         if level not in LOG_LEVELS:
             raise ApiError(422, "unknown level")
@@ -221,7 +231,11 @@ class DashboardService:
                 f"metrics-{what}-{stamp}.{form}"
         store = self._store()
         data = analytics.Data.load(store, filters)
-        if what == "requests":
+        if what == "scorecard":
+            rows = scorecard.rows(scorecard.scorecard(store, data))
+        elif what == "trips":
+            rows = scorecard.recent_trips(data, MAX_EXPORT_ROWS)
+        elif what == "requests":
             rows = analytics.run_list(data, MAX_EXPORT_ROWS)["runs"]
         elif what == "agents":
             rows = analytics.agents(data)["agents"]

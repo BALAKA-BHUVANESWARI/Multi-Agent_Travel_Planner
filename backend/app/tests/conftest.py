@@ -65,7 +65,9 @@ def _isolated_place_cache(tmp_path, monkeypatch):
     monkeypatch.setenv("TRACE_FILE", str(tmp_path / "traces.jsonl"))
     monkeypatch.setenv("OBSERVABILITY_DB", str(tmp_path / "observability.db"))
     monkeypatch.setenv("EVAL_DIR", str(tmp_path / "evals"))
-    for name in ("OBSERVABILITY", "RECORD_DETAILS", "RECORD_KEEP_DAYS", "RECORD_DETAIL_KEEP_DAYS"):
+    monkeypatch.setenv("EVALUATION_DIR", str(tmp_path / "evaluation"))
+    for name in ("OBSERVABILITY", "RECORD_DETAILS", "RECORD_KEEP_DAYS", "RECORD_DETAIL_KEEP_DAYS", "EVAL_PRICES",
+                 "GUIDE_SEARCH"):
         monkeypatch.delenv(name, raising=False)
     osm.forget_recent()
     yield

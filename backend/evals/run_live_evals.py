@@ -9,7 +9,7 @@
 
 At most 100 calls a run, retries and the judge included. The saved-answer cache is off, and the calls count
 toward the app's daily limit per provider. Plans are built offline with a fixed date and made-up requests;
-nothing about real travellers is sent. Results are saved for the dashboard's Evaluations tab.
+nothing about real travellers is sent. Results are saved for the dashboard's Evaluations page.
 """
 from __future__ import annotations
 
@@ -143,7 +143,7 @@ def main() -> int:
     print("\n".join(summary_lines(record)))
     print(f"\nCalls used: {record['calls_used']} of {record['limit']}. Saved for the dashboard in "
           f"{results.folder() / 'live'}.")
-    print("These tests are small: read the answers and mark them on the Evaluations tab before trusting the numbers.")
+    print("These tests are small: read the answers and mark them on the Evaluations page before trusting the numbers.")
     return 0 if any(i["status"] in ("pass", "fail") for i in record["items"]) else 1
 
 

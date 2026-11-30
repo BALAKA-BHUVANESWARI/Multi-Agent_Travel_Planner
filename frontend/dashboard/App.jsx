@@ -1,43 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
 import { download, getJson, postJson, session, useData } from "./api.js";
 import { KINDS, STATUSES, count, words } from "./format.js";
+import { MENU, PAGES, readRoute } from "./nav.js";
 import Agents from "./tabs/Agents.jsx";
 import AiModels from "./tabs/AiModels.jsx";
 import Evaluations from "./tabs/Evaluations.jsx";
 import Guardrails from "./tabs/Guardrails.jsx";
 import Hallucinations from "./tabs/Hallucinations.jsx";
 import Logs from "./tabs/Logs.jsx";
-import Overview from "./tabs/Overview.jsx";
+import Requests from "./tabs/Requests.jsx";
 import Retrieval from "./tabs/Retrieval.jsx";
+import Scorecard from "./tabs/Scorecard.jsx";
 import { TraceDetail, TraceList } from "./tabs/Traces.jsx";
+import TripQuality from "./tabs/TripQuality.jsx";
 
-// id, name, what "Download" gives on this tab
-const TABS = [
-  ["overview", "Overview", "requests"],
-  ["agents", "Agents", "agents"],
-  ["ai", "AI models", "ai_calls"],
-  ["traces", "Traces", "requests"],
-  ["retrieval", "Retrieval", "lookups"],
-  ["logs", "Logs", "logs"],
-  ["guardrails", "Guardrails", "safety_events"],
-  ["hallucinations", "Hallucination checks", "fact_checks"],
-  ["evaluations", "Evaluations", "eval_results"],
-];
-const DOWNLOADS = { requests: "requests", agents: "agent figures", ai_calls: "AI calls", lookups: "data lookups", logs: "log entries", safety_events: "safety events", fact_checks: "fact checks", eval_results: "test results" };
+const DOWNLOADS = { scorecard: "the ten measures", trips: "trips", requests: "requests", agents: "agent figures", ai_calls: "AI calls", lookups: "data lookups", logs: "log entries", safety_events: "safety events", fact_checks: "fact checks", eval_results: "test results" };
+// what each page asks the server for, when it is not the page's own name
+const VIEWS = { overview: "scorecard", requests: "overview", traces: "runs", hallucinations: "factchecks", evaluations: "evals" };
 const NO_FILTERS = { period: "all", date_from: "", date_to: "", kind: "", status: "", agent: "", model: "", run: "" };
 const AUTO_SECONDS = 15;
 
-const readRoute = () => {
-  const [tab, id] = window.location.hash.replace(/^#/, "").split("/");
-  const known = TABS.some(([key]) => key === tab) ? tab : "overview";
-  return { tab: known, id: known === "traces" && /^[0-9a-f]{32}$/.test(id || "") ? id : "" };
-};
-
 function useRoute() {
-  const [route, setRoute] = useState(readRoute);
+  const [route, setRoute] = useState(() => readRoute(window.location.hash));
   useEffect(() => {
     const moved = () => {
-      setRoute(readRoute());
+      setRoute(readRoute(window.location.hash));
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", moved);
@@ -55,8 +42,18 @@ function useDelayed(value, wait = 300) {
   return settled;
 }
 
-function Filters({ filters, options, onChange }) {
+const MORE = ["kind", "status", "agent", "model", "run"];
+
+// What a page really asks for: the Overview uses only the period, so a filter set elsewhere never changes it unseen.
+const asked = (tab, filters) => {
+  const used = PAGES[tab].periodOnly ? { ...NO_FILTERS, period: filters.period, date_from: filters.date_from, date_to: filters.date_to } : filters;
+  return used.period === "dates" ? { ...used, period: "all" } : used;
+};
+
+function Filters({ filters, options, periodOnly, onChange }) {
   const [runText, setRunText] = useState(filters.run);
+  const inUse = MORE.filter((k) => filters[k]).length;
+  const [more, setMore] = useState(inUse > 0);
   useEffect(() => setRunText(filters.run), [filters.run]);
   const pick = (name, label, choices) => (
     <label>
@@ -77,7 +74,8 @@ function Filters({ filters, options, onChange }) {
   );
   const dates = filters.period === "dates";
   const applyRun = () => onChange({ ...filters, run: /^[A-Za-z0-9_.:/+\-]{0,80}$/.test(runText.trim()) ? runText.trim() : "" });
-  const changed = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
+  const changed = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS) && (!periodOnly || filters.period !== "all");
+  const open = !periodOnly && (more || inUse > 0);
   return (
     <form className="filters" aria-label="Filters" onSubmit={(e) => { e.preventDefault(); applyRun(); }}>
       <label>
@@ -92,15 +90,24 @@ function Filters({ filters, options, onChange }) {
       </label>
       {dates && date("date_from", "From")}
       {dates && date("date_to", "To")}
-      {pick("kind", "Request type", options.kinds.map((k) => [k, KINDS[k] || k]))}
-      {pick("status", "Result", options.statuses.map((s) => [s, STATUSES[s] || words(s)]))}
-      {pick("agent", "Agent", options.agents.map((a) => [a, a]))}
-      {pick("model", "AI model", options.models.map((m) => [m, m]))}
-      <label>
-        Request or trip id
-        <input value={runText} onChange={(e) => setRunText(e.target.value)} onBlur={applyRun} placeholder="any" maxLength={80} />
-      </label>
-      {changed && <button type="button" onClick={() => onChange(NO_FILTERS)}>Clear filters</button>}
+      {!periodOnly && (
+        <button type="button" aria-expanded={open} disabled={inUse > 0} onClick={() => setMore(!more)}>
+          {inUse > 0 ? `More filters (${inUse} in use)` : open ? "Fewer filters" : "More filters"}
+        </button>
+      )}
+      {open && (
+        <>
+          {pick("kind", "Request type", options.kinds.map((k) => [k, KINDS[k] || k]))}
+          {pick("status", "Result", options.statuses.map((s) => [s, STATUSES[s] || words(s)]))}
+          {pick("agent", "Agent", options.agents.map((a) => [a, a]))}
+          {pick("model", "AI model", options.models.map((m) => [m, m]))}
+          <label>
+            Request or trip id
+            <input value={runText} onChange={(e) => setRunText(e.target.value)} onBlur={applyRun} placeholder="any" maxLength={80} />
+          </label>
+        </>
+      )}
+      {changed && <button type="button" onClick={() => { setMore(false); onChange(periodOnly ? { ...filters, period: "all", date_from: "", date_to: "" } : NO_FILTERS); }}>{periodOnly ? "All records" : "Clear filters"}</button>}
     </form>
   );
 }
@@ -110,26 +117,29 @@ function View({ route, filters, tick, logSearch, setLogSearch, onChanged }) {
   const [show, setShow] = useState("");
   const [liveRun, setLiveRun] = useState("");
   const typed = useDelayed(logSearch);
-  const params = filters.period === "dates" ? { ...filters, period: "all" } : filters;
+  const params = asked(route.tab, filters);
   const detail = route.tab === "traces" && route.id;
-  const path = detail ? `runs/${route.id}` : route.tab === "traces" ? "runs" : route.tab === "hallucinations" ? "factchecks" : route.tab === "evaluations" ? "evals" : route.tab;
+  const path = detail ? `runs/${route.id}` : VIEWS[route.tab] || route.tab;
+  const { section } = route;
   const extra = route.tab === "logs" ? { ...typed, limit: logLimit } : route.tab === "hallucinations" ? { show } : {};
   // saved test results: the filters pick recorded requests, so they are not sent
   const query = detail ? {} : route.tab === "evaluations" ? { live: liveRun } : { ...params, ...extra };
   const { data, error, loading } = useData(path, query, tick);
   const problem = error && <p className="problem" role="alert">{error}</p>;
   if (!data) return problem || <p className="empty" role="status">Loading…</p>;
-  const narrowed = !detail && route.tab !== "evaluations" && filters.agent && <p className="note">With an agent chosen: requests where it ran, and only its own steps and the calls made inside them.</p>;
+  const narrowed = !detail && route.tab !== "evaluations" && params.agent && <p className="note">With an agent chosen: requests where it ran, and only its own steps and the calls made inside them.</p>;
   let body;
   if (detail) body = <TraceDetail key={route.id} data={data} />;
-  else if (route.tab === "overview") body = <Overview data={data} />;
-  else if (route.tab === "agents") body = <Agents data={data} />;
-  else if (route.tab === "ai") body = <AiModels data={data} />;
+  else if (route.tab === "overview") body = <Scorecard data={data} />;
+  else if (route.tab === "quality") body = <TripQuality data={data} />;
+  else if (route.tab === "requests") body = <Requests data={data} />;
+  else if (route.tab === "agents") body = <Agents data={data} section={section} />;
+  else if (route.tab === "ai") body = <AiModels data={data} section={section} />;
   else if (route.tab === "traces") body = <TraceList data={data} />;
-  else if (route.tab === "retrieval") body = <Retrieval data={data} />;
+  else if (route.tab === "retrieval") body = <Retrieval data={data} section={section} />;
   else if (route.tab === "guardrails") body = <Guardrails data={data} />;
-  else if (route.tab === "hallucinations") body = <Hallucinations data={data} show={show} onShow={setShow} onChanged={onChanged} />;
-  else if (route.tab === "evaluations") body = <Evaluations data={data} onPick={setLiveRun} onChanged={onChanged} />;
+  else if (route.tab === "hallucinations") body = <Hallucinations data={data} section={section} show={show} onShow={setShow} onChanged={onChanged} />;
+  else if (route.tab === "evaluations") body = <Evaluations data={data} section={section} onPick={setLiveRun} onChanged={onChanged} />;
   else body = <Logs data={data} search={logSearch} onSearch={setLogSearch} onMore={() => setLogLimit(logLimit + 400)} />;
   return (
     <div className={loading ? "stale" : undefined} aria-busy={loading}>
@@ -159,10 +169,11 @@ function Dashboard({ onSignOut }) {
     return () => clearInterval(timer);
   }, [auto, refresh]);
 
-  const what = TABS.find(([key]) => key === route.tab)[2];
+  const page = PAGES[route.tab];
+  const what = page.what;
   const save = async (format) => {
     setSaveProblem("");
-    const params = filters.period === "dates" ? { ...filters, period: "all" } : filters;
+    const params = asked(route.tab, filters);
     try {
       await download({ ...params, ...(route.tab === "logs" ? logSearch : {}), what, format });
     } catch (e) {
@@ -180,9 +191,14 @@ function Dashboard({ onSignOut }) {
           <b>ExecuTrip</b>
           <span>Metrics dashboard</span>
         </div>
-        <nav aria-label="Dashboard sections">
-          {TABS.map(([key, name]) => (
-            <a key={key} href={`#${key}`} aria-current={route.tab === key ? "page" : undefined}>{name}</a>
+        <nav aria-label="Dashboard pages">
+          {MENU.map(([group, keys]) => (
+            <div key={group || "top"} className="menu-group" role={group ? "group" : undefined} aria-label={group || undefined}>
+              {group && <span aria-hidden="true">{group}</span>}
+              {keys.map((key) => (
+                <a key={key} href={`#${key}`} aria-current={route.tab === key ? "page" : undefined}>{PAGES[key].name}</a>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="aside-foot">
@@ -192,7 +208,7 @@ function Dashboard({ onSignOut }) {
       </aside>
       <main>
         <header className="top">
-          <h1>{TABS.find(([key]) => key === route.tab)[1]}</h1>
+          <h1>{page.name}</h1>
           <div className="actions">
             <span className="note">Updated {updated.toLocaleTimeString("en-GB")}</span>
             <label className="check">
@@ -211,7 +227,7 @@ function Dashboard({ onSignOut }) {
         </header>
         {saveProblem && <p className="problem" role="alert">{saveProblem}</p>}
         {record && !tests && (
-          <p className="banner">
+          <p className={`banner${record.mode === "basic" && !record.write_errors && options.data.recorded ? " quiet" : ""}`}>
             {record.mode === "off"
               ? "Recording is switched off (OBSERVABILITY=0). You are seeing what was recorded earlier."
               : record.mode === "detailed"
@@ -221,7 +237,14 @@ function Dashboard({ onSignOut }) {
             {options.data.recorded === 0 && " Nothing is recorded yet: make a plan in the planner, then press Refresh."}
           </p>
         )}
-        {!detail && !tests && options.data && <Filters filters={filters} options={options.data} onChange={setFilters} />}
+        {page.sections && (
+          <nav className="sections" aria-label={`${page.name} sections`}>
+            {page.sections.map(([key, name]) => (
+              <a key={key} href={`#${route.tab}/${key}`} aria-current={route.section === key ? "page" : undefined}>{name}</a>
+            ))}
+          </nav>
+        )}
+        {!detail && !tests && options.data && <Filters filters={filters} options={options.data} periodOnly={page.periodOnly} onChange={setFilters} />}
         <View key={route.tab} route={route} filters={filters} tick={tick} logSearch={logSearch} setLogSearch={setLogSearch} onChanged={refresh} />
       </main>
     </div>

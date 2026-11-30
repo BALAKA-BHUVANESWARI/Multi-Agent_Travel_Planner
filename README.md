@@ -51,8 +51,8 @@ marks the total as estimated.
 
 ![World Destinations page showing a search for Paris](docs/screenshots/06-world-destinations.png)
 
-**Optional metrics dashboard**, here with local records. Its plan times include runs made before the latest speed
-improvement.
+**Optional metrics dashboard**, here with local records. The picture shows it before the ten-measure overview was
+added. Its plan times include runs made before the latest speed improvement.
 
 ![Metrics dashboard overview](docs/screenshots/07-dashboard.png)
 
@@ -114,7 +114,7 @@ passages; no second person has checked them. Answers with the default word searc
 | Plan for a group | Everyone's likes and dislikes, with a fairness report |
 | Trip toolkit | Packing list and local customs, emergency numbers and nearby help, document reminders, emissions, expense tracking |
 | Live prices (optional) | Google Flights and Google Hotels prices through a free Tavily key |
-| Metrics dashboard (optional) | A password-protected page at `/dashboard` for whoever runs the app: timings, agents, AI calls, request timelines, data lookups, logs, safety rules, made-up fact checks and test results, kept on your computer |
+| Metrics dashboard (optional) | A password-protected page at `/dashboard` for whoever runs the app: an overview of ten measures (task completion, budget, preferences, Recall@K and MRR, faithfulness, hallucination rate, tool success, failure and recovery, latency, cost), with detail pages for timings, agents, AI calls, request timelines, data lookups, logs, safety rules, made-up fact checks and test results, kept on your computer |
 
 Details of each feature are in [docs/features.md](docs/features.md).
 
@@ -262,7 +262,7 @@ The case-by-case evaluation had 180 planner cases on 2026-11-29: 158 passed, 0 f
 supported** (things the planner cannot do yet). Its 92 checks of the evaluators themselves passed. See
 [what it covers](backend/evaluation/README.md).
 
-The metrics dashboard's Evaluations tab shows the saved results ([details](docs/features.md#evaluations)). The
+The metrics dashboard's Evaluations page shows the saved results ([details](docs/features.md#evaluations)). The
 offline cases can also list **known gaps** in how requests are read; none are listed at the moment.
 
 On the 23 evaluation prompts (offline tools, fixed date) the multi-agent graph gets the expected outcome for **100%**,

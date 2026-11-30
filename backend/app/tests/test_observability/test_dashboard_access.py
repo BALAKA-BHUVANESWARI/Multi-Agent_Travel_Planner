@@ -14,7 +14,7 @@ from app.services.trip_service import ApiError, PlannerService
 
 GOA = "Plan a 5 day trip to Goa from Delhi in December, budget 3 lakh for 2 by flight"
 PASSWORD = "a-long-test-password"
-VIEWS = ("options", "overview", "agents", "ai", "runs", "retrieval", "logs")
+VIEWS = ("options", "scorecard", "quality", "overview", "agents", "ai", "runs", "retrieval", "logs")
 
 
 class Clock:
@@ -107,7 +107,14 @@ def test_every_tab_shows_real_records_and_looking_adds_none(on, board):
     token = token_of(board)
     store = board.service.recorder.store
     before = len(store.runs()), len(store.spans())
-    options, overview, agents, ai, runs, retrieval, logs = (board.get(view, {}, token) for view in VIEWS)
+    options, card, quality, overview, agents, ai, runs, retrieval, logs = (board.get(view, {}, token)
+                                                                          for view in VIEWS)
+    assert card["completion"]["share"] == 1.0 and card["budget"]["trips"] == 1 and card["cost"]["trips"] == 1
+    assert card["tools"]["calls"] and card["tests"]["search"] is None            # no saved test: nothing made up
+    assert quality["budget"] == card["budget"] and len(quality["trips"]) == 1
+    assert overview["latency"]["count"] == 1 and agents["tools"]["by_tool"] and agents["reliability"]["agent_runs"]
+    assert ai["cost"]["trips"] == 1 and ai["cost"]["money"] is None and retrieval["guide_search"] is None
+    assert board.get("factchecks", {}, token)["faithfulness"] == {"judge": None, "guide": None}
     assert options["recorded"] == 2 and "flight" in options["agents"] and options["recording"]["mode"] == "basic"
     assert overview["requests"] == 2 and overview["saved_trips"] == 1 and overview["plans"]["full"]["count"] == 1
     assert overview["evals"]["rows"] and overview["limits"] == []                 # no keys: nothing to count
@@ -117,6 +124,10 @@ def test_every_tab_shows_real_records_and_looking_adds_none(on, board):
     trace = board.get("runs/" + runs["runs"][-1]["id"], {}, token)
     assert trace["steps"] and trace["linked"][0]["kind"] == "approve" and not trace["has_texts"]
     assert retrieval["in_plans"]["plans"] == 1 and logs["total"] > 20
+    for what in ("scorecard", "trips"):
+        body, kind, name = board.export({"what": what, "format": "json"}, token)
+        assert json.loads(body) and name.startswith(f"metrics-{what}-")
+        assert board.export({"what": what}, token)[1] == "text/csv"
     for what in ("requests", "agents", "ai_calls", "lookups", "logs"):
         body, kind, name = board.export({"what": what, "format": "json"}, token)
         assert kind == "application/json" and name.startswith(f"metrics-{what}-")

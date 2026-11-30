@@ -29,7 +29,7 @@ run. Each judge run is also kept in `.runtime/evaluation/judge/`. Exit codes: **
 failed or broke (with the known failures below this is expected), **2** it could not start. With
 `--agent llm_judge` it is 1 only when nothing could be scored. `--out` changes the folder.
 
-The older evaluations (`evals/` and the dashboard's Evaluations tab) are unchanged.
+The older evaluations (`evals/` and the dashboard's Evaluations page) are unchanged.
 
 ## Reading the report
 

@@ -4,7 +4,7 @@
     python evals/run_evals.py --judge         # also LLM-as-judge for preference match (needs API keys)
 
 Also run: reading_cases.json (exact dates and phrasings) and chat_cases.json (answers, fixed replies, and that the
-chat never books). Every run is saved for the dashboard's Evaluations tab (--no-history skips that).
+chat never books). Every run is saved for the dashboard's Evaluations page (--no-history skips that).
 Live AI tests are separate: evals/run_live_evals.py.
 
 Deterministic metrics (per planned trip):

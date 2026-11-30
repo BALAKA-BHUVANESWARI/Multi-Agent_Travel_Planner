@@ -1,10 +1,46 @@
-import { Card, Small, Status, Table } from "../charts.jsx";
+import { Card, Empty, Small, Status, Table, Tile } from "../charts.jsx";
+import { money } from "./Scorecard.jsx";
 import { KINDS, count, ms, when, words } from "../format.js";
 
 const JOBS = { intake: "Reading the request", activities: "Ranking places", writer: "Writing the summary", chat: "Chat answers", voice: "Voice to text" };
 const job = (name) => JOBS[name] || name;
 
-export default function AiModels({ data }) {
+function CostPerTrip({ cost: c }) {
+  const other = c.other;
+  return (
+    <>
+      <Card title="Cost per successful trip" note="AI tokens and live-price credits of all planning and change requests, failed ones too, divided by the trips that reached a plan. Saved answers used again cost nothing and are not counted. Chat and voice are listed separately.">
+        {c.trips ? (
+          <div className="tiles flat">
+            <Tile label="AI tokens per trip" value={count(c.tokens_per_trip)} note={<>{count(c.tokens)} tokens over {count(c.trips)} trips <Small n={c.trips} /></>} />
+            <Tile label="Live-price credits per trip" value={count(c.credits_per_trip)} note={`${count(c.credits)} credits in all`} />
+            <Tile label="Money per trip" value={c.money?.per_trip != null ? money(c.money.currency, c.money.per_trip) : "Not worked out"} note={c.money ? (c.money.partial ? "partial: some models have no price" : "at your prices, not a bill") : c.money_note} />
+            <Tile label="AI calls for planning" value={count(c.calls)} note={`${count(c.tokens_in)} tokens in, ${count(c.tokens_out)} out${c.estimated_calls ? `, ${count(c.estimated_calls)} estimated` : ""}`} />
+          </div>
+        ) : (
+          <Empty>No trip has reached a plan in these records.</Empty>
+        )}
+        {c.money && <p className="note">{c.money.note} Total at these prices: {money(c.money.currency, c.money.total)}.</p>}
+        <p className="note">The app has no prices built in and cannot see a provider’s bill. On free tiers you may pay nothing. To see what the tokens would cost, add <code>EVAL_PRICES=prices.json</code> to <code>.env</code>, put that file in the project folder, and restart the server. Take the prices from your provider’s price page:</p>
+        <pre>{'{"currency": "USD",\n "models": {"model name as shown below": {"input_per_million": 0.0, "output_per_million": 0.0}}}'}</pre>
+      </Card>
+      <Card title="Tokens by job and model" note="A call that failed usually reports no tokens.">
+        <Table caption="Tokens by job and model" rows={c.by_job} keyOf={(j) => `${j.job}/${j.model}`} empty="No call to an AI provider is recorded for these filters." columns={[
+          { title: "Job", show: (j) => job(j.job) },
+          { title: "Model", show: (j) => j.model || "–" },
+          { title: "In the cost per trip", show: (j) => (j.in_trip_cost ? "yes" : "no") },
+          { title: "Calls", num: true, show: (j) => count(j.calls) },
+          { title: "Tokens in", num: true, show: (j) => count(j.tokens_in) },
+          { title: "Tokens out", num: true, show: (j) => count(j.tokens_out) },
+        ]} />
+        {other.calls > 0 && <p className="note">Not part of the cost per trip: {count(other.calls)} calls from chat and other requests ({count(other.tokens_in)} tokens in, {count(other.tokens_out)} out{other.credits ? `, ${count(other.credits)} live-price credits` : ""}).</p>}
+      </Card>
+    </>
+  );
+}
+
+export default function AiModels({ data, section }) {
+  if (section === "cost") return <CostPerTrip cost={data.cost} />;
   return (
     <>
       <Card title="By job" note="Each time the planner wanted help from an AI model. When no model answers, built-in rules do the job, so the plan is still made. “No key” means no AI key was set.">

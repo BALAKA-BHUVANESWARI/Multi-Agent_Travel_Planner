@@ -13,10 +13,11 @@ const SERIES = [
 const day = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const tally = (object) => Object.entries(object).map(([k, v]) => `${words(k)} ${v}`).join(" · ") || "–";
 
-export default function Overview({ data }) {
+export default function Requests({ data }) {
   const [asTable, setAsTable] = useState(false);
   const status = (k) => data.by_status[k] || 0;
   const plan = data.plans.full;
+  const done = data.completion;
   const stepErrors = Object.entries(data.failed_steps);
   const planLabels = shortLabels(data.recent_plans.map((p) => p.started));
   const perDay = data.per_day.map((d) => ({ label: day(d.day), title: day(d.day), values: { ...d, stopped: d.refused + d.rate_limited } }));
@@ -31,10 +32,24 @@ export default function Overview({ data }) {
         <Tile label="Saved trips" value={count(data.saved_trips)} />
       </div>
 
+      <Card title="Task completion" note="New plan requests only. “Could be completed” leaves out requests that the planner stopped on purpose: a question back, a safety block, a refusal or a rate limit.">
+        {done.requests ? (
+          <div className="tiles flat">
+            <Tile label="Completion rate" value={percent(done.share)} note={<>{count(done.completed)} of {count(done.eligible)} that could be completed <Small n={done.eligible} /></>} />
+            <Tile label="Of all plan requests" value={percent(done.share_of_all)} note={`${count(done.completed)} of ${count(done.requests)}`} />
+            <Tile label="Not completed" value={count(done.not_completed)} note={done.partial ? `${count(done.partial)} ended with a part plan` : "failed or part plan"} />
+            <Tile label="Stopped on purpose" value={count(done.stopped)} note={tally(done.stopped_by)} />
+          </div>
+        ) : (
+          <Empty>No new plan request matches these filters.</Empty>
+        )}
+      </Card>
+
       <Card title="Time to make a full plan" note="Only plans that reached “awaiting approval” are timed. Median is the middle value; 9 in 10 finished within the p90 time.">
         {plan.count ? (
           <>
             <div className="tiles flat">
+              <Tile label="Average" value={ms(data.latency.average_ms)} />
               <Tile label="Median" value={ms(plan.median_ms)} />
               <Tile label="p90" value={ms(plan.p90_ms)} />
               <Tile label="Slowest" value={ms(plan.max_ms)} />
@@ -96,7 +111,7 @@ export default function Overview({ data }) {
             <dt>Steps that failed inside requests</dt>
             <dd>{stepErrors.length ? stepErrors.map(([k, v]) => `${STEP_TYPES[k] || k} ${v}`).join(" · ") : "none"}</dd>
           </dl>
-          <p className="note">A failed step does not mean a failed plan: the planner retries or falls back. Agent retries are on the Agents tab.</p>
+          <p className="note">A failed step does not mean a failed plan: the planner retries or falls back. Agent retries are on the Agents &amp; tools page.</p>
         </Card>
 
         <Card title="Today’s use of this app’s limits" note="Counted by this app for today. Your providers set their own limits; check their consoles.">

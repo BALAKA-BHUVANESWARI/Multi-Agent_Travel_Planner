@@ -29,10 +29,25 @@ def plan_summary(state: dict) -> dict:
         picked = (state.get(key) or {}).get("selected")
         if picked:
             out[name] = "estimated" if picked.get("estimated", True) else "live"
+    out.update(_interests(state, constraints))
     guard = state.get("guardrail") or {}
     if state.get("status") == "blocked":
         out["blocked_code"] = guard.get("code")
     return out
+
+
+def _interests(state: dict, constraints: dict) -> dict:
+    """How well the plan matches the interests asked for, as counts only: never which interests they were. Nothing
+    is noted when the traveller has saved interests, because those are never recorded in any form."""
+    wanted = set(constraints.get("preferences") or [])
+    if not wanted or (state.get("memory") or {}).get("preferences"):
+        return {}
+    tags = [set(item.get("tags") or []) for day in (state.get("itinerary") or {}).get("days") or []
+            for item in day.get("items") or [] if item.get("type") == "activity"]
+    if not tags:
+        return {}
+    return {"interests_asked": len(wanted), "interests_met": len(wanted & set().union(*tags)),
+            "activities_planned": len(tags), "activities_matching": sum(bool(t & wanted) for t in tags)}
 
 
 def run_status(state: dict) -> str:

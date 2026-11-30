@@ -375,13 +375,13 @@ function Voice({ voice }) {
   );
 }
 
-export default function Evaluations({ data, onPick, onChanged }) {
+export default function Evaluations({ data, section, onPick, onChanged }) {
   return (
     <>
-      <p className="note">These are tests with made-up requests, not your real trips, so the filters on the other tabs do not apply here. The dashboard only shows saved results; it never starts a test.</p>
-      <Offline offline={data.offline} />
-      <Live live={data.live} onPick={onPick} onChanged={onChanged} />
-      <Voice voice={data.voice} />
+      <p className="note">These are tests with made-up requests, not your real trips, so the filters on the other pages do not apply here. The dashboard only shows saved results; it never starts a test.</p>
+      {section === "offline" && <Offline offline={data.offline} />}
+      {section === "live" && <Live live={data.live} onPick={onPick} onChanged={onChanged} />}
+      {section === "voice" && <Voice voice={data.voice} />}
     </>
   );
 }

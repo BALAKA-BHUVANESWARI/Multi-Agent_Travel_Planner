@@ -75,7 +75,71 @@ function Flagged({ item, detailed, onMark }) {
   );
 }
 
-export default function Hallucinations({ data, show, onShow, onChanged }) {
+const OUTPUT = { summary: "Trip summaries", chat: "Chat answers" };
+const ANSWERABLE = [
+  ["answered_marked", "Answered, quoting a passage marked as holding the answer"],
+  ["answered_unmarked", "Answered with another quote (needs reading)"],
+  ["missed", "Refused although a marked passage was given"],
+  ["refused_search_missed", "Refused; the search had not found the passage"],
+];
+const UNANSWERABLE = [["rightly_refused", "Refused (right)"], ["wrongly_answered", "Answered anyway"]];
+
+function Faithfulness({ saved: { judge, guide } }) {
+  const counts = (rows, whole) => rows.map(([key, label]) => ({ key, label, n: guide.totals[key], whole }));
+  return (
+    <>
+      <Card title="Answer faithfulness: AI judge" note="From the newest finished live AI test with a judge. A faithful answer is one in which the judge found nothing that the facts given to the AI do not support. The judge is also an AI: it has flagged harmless wording and missed wrong statements before, so read the answers. These are made-up test requests; your filters do not apply.">
+        {judge ? (
+          <>
+            <div className="tiles flat">
+              <Tile label="Faithful" value={percent(judge.share)} note={<>{count(judge.faithful)} of {count(judge.judged)} answers <Small n={judge.judged} /></>} />
+              <Tile label="Flagged by the judge" value={count(judge.judged - judge.faithful)} />
+              <Tile label="Judged by the AI that wrote it" value={count(judge.judged_by_itself)} />
+              <Tile label="Test run" value={when(judge.started)} note={judge.version ? `code version ${judge.version}` : ""} />
+            </div>
+            <Table caption="Faithfulness by provider and kind of answer" rows={judge.rows} keyOf={(r) => `${r.provider}/${r.job}`} columns={[
+              { title: "Provider", show: (r) => r.provider },
+              { title: "Answers", show: (r) => OUTPUT[r.job] || r.job },
+              { title: "Judged", num: true, show: (r) => count(r.judged) },
+              { title: "Flagged", num: true, show: (r) => count(r.flagged) },
+              { title: "Faithful", num: true, show: (r) => percent(r.faithful / r.judged) },
+            ]} />
+            <p><a href="#evaluations/live">Read the answers and mark them yourself →</a></p>
+          </>
+        ) : (
+          <>
+            <Empty>No finished live AI test with a judge is saved.</Empty>
+            <pre>python evals/run_live_evals.py</pre>
+          </>
+        )}
+      </Card>
+
+      <Card title="Travel-guide answers" note="A separate test of answers written from guide passages. An answer is shown only if its quote is in the passage word for word. These counts are not an accuracy figure: a marked quote does not prove the whole answer is right, so the answers must be read by a person.">
+        {guide ? (
+          <>
+            <p className="note">Run of {when(guide.saved)}: {count(guide.totals.replied)} of {count(guide.totals.questions)} questions got a reply{guide.model ? `, model ${guide.model}` : ""}{guide.search ? `, passages found with ${guide.search === "meaning" ? "search by meaning (the chat uses BM25 unless you set GUIDE_SEARCH=meaning)" : guide.search}` : ""}.</p>
+            <Table caption="Guide answer test" keyOf={(r) => r.key} rows={[...counts(ANSWERABLE, guide.totals.answerable), ...counts(UNANSWERABLE, guide.totals.unanswerable), { key: "rejected_by_checks", label: "Replies the checks would not show", n: guide.totals.rejected_by_checks, whole: guide.totals.replied }]} columns={[
+              { title: "Result", show: (r) => <span className="wrapcell">{ANSWERABLE.some(([k]) => k === r.key) ? "Guide has the answer: " : UNANSWERABLE.some(([k]) => k === r.key) ? "Guide has no answer: " : ""}{r.label}</span> },
+              { title: "Questions", num: true, show: (r) => `${count(r.n)} of ${count(r.whole)}` },
+            ]} />
+          </>
+        ) : (
+          <>
+            <Empty>No finished guide-answer test with a reply to every question is saved.</Empty>
+            <pre>python evals/run_answer_eval.py</pre>
+          </>
+        )}
+      </Card>
+    </>
+  );
+}
+
+export default function Hallucinations({ data, section, show, onShow, onChanged }) {
+  if (section === "faithfulness") return <Faithfulness saved={data.faithfulness} />;
+  return <Checks data={data} show={show} onShow={onShow} onChanged={onChanged} />;
+}
+
+function Checks({ data, show, onShow, onChanged }) {
   const sum = (key) => data.jobs.reduce((total, j) => total + j[key], 0);
   const judged = sum("real") + sum("false_alarm");
   const shownFlagged = data.jobs.filter((j) => j.job === "chat" || j.job === "summary").reduce((n, j) => n + j.flagged_and_shown, 0);
