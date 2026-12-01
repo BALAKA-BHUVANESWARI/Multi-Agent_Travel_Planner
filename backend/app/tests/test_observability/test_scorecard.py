@@ -36,6 +36,7 @@ def test_nothing_to_measure_is_not_zero():
     assert card["reliability"]["failure_rate"] is None and card["reliability"]["recovery_rate"] is None
     assert card["cost"]["tokens_per_trip"] is None and card["cost"]["money"] is None
     assert card["tests"]["search"] is None and card["tests"]["judge"] is None
+    assert card["tests"]["planner"] is None
     assert [r["value"] for r in scorecard.rows(card)] == [None] * len(scorecard.rows(card))
 
 
@@ -210,6 +211,19 @@ def test_a_guide_test_with_unanswered_questions_is_not_shown(tmp_path):
     save("20261101-a", replied=65, without_reply=0)
     save("20261102-b", replied=7, without_reply=58)
     assert scores.guide_answers(tmp_path)["run"] == "20261101-a"
+
+
+def test_the_planner_line_counts_unsupported_cases_in_its_share(tmp_path):
+    assert scores.planner_cases(tmp_path) is None                          # no saved report: nothing made up
+    planner = {"passed": 158, "failed": 0, "error": 0, "not_supported": 22, "not_run": 0, "total": 180,
+               "pass_rate": 1.0}
+    (tmp_path / "report.json").write_text(json.dumps(
+        {"timestamp": "2026-12-01T11:46:39+05:30", "version": "abc1234",
+         "summary": {"planner": planner, "self_check": {"passed": 92, "total": 92}}}))
+    found = scores.planner_cases(tmp_path)
+    assert (found["passed"], found["total"], found["not_supported"]) == (158, 180, 22)
+    assert found["share"] == pytest.approx(158 / 180, abs=1e-4)            # never the report's 100% pass rate
+    assert found["saved"] == "2026-12-01T11:46:39+05:30" and found["version"] == "abc1234"
 
 
 def test_saved_preference_tests_are_read_from_the_evaluation_report(tmp_path):

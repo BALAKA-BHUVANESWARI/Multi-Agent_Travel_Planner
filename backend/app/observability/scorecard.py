@@ -236,8 +236,8 @@ def trip_cost(data: Data) -> dict:
 
 # ------------------------------------------------------------------ all ten
 def tests() -> dict:
-    return {"search": scores.guide_search(), "judge": scores.judged_answers(), "guide": scores.guide_answers(),
-            "preferences": scores.preference_tests()}
+    return {"planner": scores.planner_cases(), "search": scores.guide_search(), "judge": scores.judged_answers(),
+            "guide": scores.guide_answers(), "preferences": scores.preference_tests()}
 
 
 def scorecard(store, data: Data) -> dict:

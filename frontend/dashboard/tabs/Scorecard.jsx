@@ -207,10 +207,26 @@ const DEFINITIONS = [
   ["Cost per successful trip", "AI tokens and live-price credits of all planning and change requests, failed ones too, divided by the trips that reached a plan. Chat and voice are not included. Money is shown only with prices you give."],
 ];
 
+// One line for the saved planner test. It is a test result, not a real-world accuracy figure, and says so.
+function PlannerLine({ p }) {
+  if (!p) {
+    return <p className="headline">Planner test: <b>Not measured yet</b>. In the backend folder run <code>python -m evaluation.run_evaluation</code>.</p>;
+  }
+  return (
+    <p className="headline">
+      Planner test: <b>{count(p.passed)} of {count(p.total)} cases passed ({percent(p.share)})</b>
+      {" · "}{count(p.failed)} failed · {p.error > 0 && `${count(p.error)} errors · `}{count(p.not_supported)} not supported
+      {p.not_run > 0 && ` · ${count(p.not_run)} not run`}
+      <small>Saved test · {day(p.saved)}. Offline, made-up test data: not real-world accuracy.</small>
+    </p>
+  );
+}
+
 export default function Scorecard({ data }) {
   const t = data.tests;
   return (
     <>
+      <PlannerLine p={t.planner} />
       <p className="note">
         <b>Your use</b> comes from the {plural(data.requests, "recorded request")} in the chosen period. <b className="tested">Saved test</b> comes from the last test you ran, and the period does not change it. A figure from only a few cases can change a lot.
       </p>

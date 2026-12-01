@@ -117,6 +117,19 @@ def evaluation_folder() -> Path:
     return Path(config.runtime_path(os.environ.get("EVALUATION_DIR"), "evaluation"))
 
 
+def planner_cases(folder: Path | None = None) -> dict | None:
+    """The planner's pass counts in the newest saved case-by-case evaluation. The evaluator's self-checks are not
+    counted, and the share is of ALL planner cases, so unsupported ones are never hidden."""
+    data, changed = _read((folder or evaluation_folder()) / "report.json")
+    found = ((data or {}).get("summary") or {}).get("planner") or {}
+    total = found.get("total")
+    if not total:
+        return None
+    counted = {k: found.get(k) or 0 for k in ("passed", "failed", "error", "not_supported", "not_run")}
+    return {**counted, "total": total, "share": round(counted["passed"] / total, 4),
+            "saved": data.get("timestamp") or changed, "version": data.get("version")}
+
+
 def preference_tests(folder: Path | None = None, report: Path | None = None) -> dict:
     data, changed = _read((folder or evaluation_folder()) / "report.json")
     measures = []

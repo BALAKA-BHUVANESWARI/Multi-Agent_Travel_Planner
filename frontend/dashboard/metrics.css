@@ -64,6 +64,10 @@ main { padding:18px 22px 60px; min-width:0; max-width:1320px; }
 .sections a:hover { color:var(--ink); }
 .sections a[aria-current="page"] { color:#14458f; border-bottom-color:var(--accent); font-weight:700; }
 
+/* the saved planner test, in one line above the measures */
+.headline { margin:14px 0 4px; padding:12px 14px; background:var(--surface); border:1px solid var(--line); border-left:4px solid #4a2d82; border-radius:8px; font-size:15px; }
+.headline small { display:block; margin-top:3px; color:var(--muted); font-size:12.5px; }
+
 /* the ten headline measures */
 .group { margin:20px 0 8px; font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
 .metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; list-style:none; margin:0; padding:0; }

@@ -410,6 +410,10 @@ detail. The other pages go deep on one topic. A card says **Your use** (the reco
 **Saved test** (the last test you ran, with its date; the period does not change it). With nothing to measure it says
 "Not measured yet", never 0.
 
+Above the cards, one line shows the last saved case-by-case evaluation: how many planner cases passed, out of all
+of them, with the numbers that failed or are not supported. Unsupported cases stay in the total, and the evaluator's
+self-checks are not counted. It is a test on made-up, offline data, not the real-world accuracy of the project.
+
 | # | Measure | How it is worked out | Comes from |
 | --- | --- | --- | --- |
 | 1 | Task completion rate | new plan requests that ended with a complete plan, out of those not stopped on purpose (a question back, a safety block, a refusal, a rate limit); a plan missing a transport or hotel price does not count | your use |
