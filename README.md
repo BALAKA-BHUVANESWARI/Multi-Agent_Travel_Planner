@@ -95,6 +95,33 @@ chat shows the whole guide passage under every answer. One reader, an AI assista
 passages; no second person has checked them. Answers with the default word search have not been measured. See
 [the test notes](backend/evals/retrieval/README.md).
 
+### Evaluation evidence
+
+Taken on 2026-12-01 from the dashboard on the author's computer. These are small tests and local records, not
+real-world accuracy. A card marked **Saved test** comes from an earlier test run, some on older code. A card marked
+**Your use** comes from requests recorded on that computer.
+
+**Overview.** The planner passed 158 of 180 offline cases on made-up data: none failed and 22 are not supported.
+The faithfulness figure is from only 12 answers, judged by the same AI that wrote them.
+
+![Dashboard overview with the planner test result and the first six measures](docs/screenshots/08-Eval-Overview.png)
+
+**Against a single-agent baseline** on offline test requests. The baseline has no safety check, weather swaps, budget
+retries, critic or approval step.
+
+![Planner compared with a single-agent baseline](docs/screenshots/09-Eval-Baseline.png)
+
+**One live AI test run** (29 November, older code). Reading trip details: 32 of 43 right with the rules alone, 40 of 43
+with the AI added. The Gemini column has no reading result.
+
+![Live AI test results by provider](docs/screenshots/10.Eval_Live_AI.png)
+
+**Reliability, speed and cost** from local records. The average time here covers different recorded requests from
+the 6-trip speed test under Measured results, so the two figures cannot be compared directly. A hallucination rate
+from automatic checks can miss made-up claims.
+
+![Dashboard cards for search, AI answers, reliability, speed and cost](docs/screenshots/11.Eval%28Reliability%2C%20Speed%20%26%20Cost%29.png)
+
 ## What you can do with it
 
 | Feature | Summary |
